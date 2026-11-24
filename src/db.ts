@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, WeekData } from "./types";
+import type { DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
 import {
   isoWeekNumber,
   toISODate,
@@ -1182,38 +1182,53 @@ export async function loadTopicMinutes(
     .sort((a, b) => b.min - a.min);
 }
 
-// Bir yıl içinde habit bazında konu dağılımı (istatistik için)
+// Habit bazında konu serileri (istatistik dağılımı için). Konusuz (topic_id NULL)
+// satırlar burada YER ALMAZ — Stats onları "habit toplamı − konular" farkından
+// hesaplar. Yıl-içi günlük kırılım + tüm-zamanlar toplamı birlikte döner; böylece
+// hafta/ay/yıl/tüm aralık filtresi tek veriden hesaplanabilir.
 export async function loadYearTopicStats(
   year: number
-): Promise<Record<string, TopicMinute[]>> {
-  const { data, error } = await supabase
-    .from("topic_minutes")
-    .select("habit_id,topic_id,work_min,topics(name)")
-    .gte("day", `${year}-01-01`)
-    .lte("day", `${year}-12-31`);
-  if (error) throw error;
-  const byHabit = new Map<string, Map<string, { name: string; min: number }>>();
-  for (const r of ((data ?? []) as any[])) {
-    let m = byHabit.get(r.habit_id);
-    if (!m) {
-      m = new Map();
-      byHabit.set(r.habit_id, m);
-    }
-    // Kategorisiz (topic_id NULL) satırlar "Konusuz" olarak tek grupta toplanır
-    const key = r.topic_id ?? "__none__";
-    const tname = r.topic_id
-      ? (Array.isArray(r.topics) ? r.topics[0]?.name : r.topics?.name) ?? "—"
-      : "Konusuz";
-    const cur = m.get(key);
-    if (cur) cur.min += r.work_min;
-    else m.set(key, { name: tname, min: r.work_min });
+): Promise<Record<string, TopicSeries[]>> {
+  const [yearRes, allRes] = await Promise.all([
+    supabase
+      .from("topic_minutes")
+      .select("habit_id,topic_id,day,work_min,topics(name)")
+      .gte("day", `${year}-01-01`)
+      .lte("day", `${year}-12-31`)
+      .not("topic_id", "is", null),
+    supabase
+      .from("topic_minutes")
+      .select("habit_id,topic_id,work_min,topics(name)")
+      .not("topic_id", "is", null),
+  ]);
+  if (yearRes.error) throw yearRes.error;
+  if (allRes.error) throw allRes.error;
+
+  const byHabit = new Map<string, Map<string, TopicSeries>>();
+  const nameOf = (r: any): string =>
+    (Array.isArray(r.topics) ? r.topics[0]?.name : r.topics?.name) ?? "—";
+  function ensure(habitId: string, topicId: string, name: string): TopicSeries {
+    let m = byHabit.get(habitId);
+    if (!m) { m = new Map(); byHabit.set(habitId, m); }
+    let s = m.get(topicId);
+    if (!s) { s = { topicId, name, daily: {}, allMin: 0 }; m.set(topicId, s); }
+    return s;
   }
-  const out: Record<string, TopicMinute[]> = {};
+
+  // Tüm-zamanlar toplamı ("Tüm zamanlar" aralığı için)
+  for (const r of ((allRes.data ?? []) as any[])) {
+    const s = ensure(r.habit_id, r.topic_id, nameOf(r));
+    s.allMin += r.work_min;
+  }
+  // Yıl-içi günlük kırılım (yıl/ay/hafta aralıkları için)
+  for (const r of ((yearRes.data ?? []) as any[])) {
+    const s = ensure(r.habit_id, r.topic_id, nameOf(r));
+    s.daily[r.day] = (s.daily[r.day] ?? 0) + r.work_min;
+  }
+
+  const out: Record<string, TopicSeries[]> = {};
   for (const [habitId, m] of byHabit) {
-    out[habitId] = [...m.entries()]
-      .map(([topicId, v]) => ({ topicId, name: v.name, min: v.min }))
-      .filter((t) => t.min > 0)
-      .sort((a, b) => b.min - a.min);
+    out[habitId] = [...m.values()];
   }
   return out;
 }

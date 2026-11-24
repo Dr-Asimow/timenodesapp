@@ -268,7 +268,7 @@ body {
   text-align: left;
 }
 .brandmark.sm .brand-title {
-  font-size: 20px;
+  font-size: 26px;
 }
 .brand-dot {
   color: var(--accent);
@@ -1565,8 +1565,8 @@ body {
 .side-nav {
   position: fixed;
   left: 0;
-  /* topbar yüksekliği (49px) + .main üst boşluğu (28px) */
-  top: 77px;
+  /* topbar yüksekliği (55px, logo 26px) + .main üst boşluğu (28px) */
+  top: 83px;
   bottom: 0;
   width: 80px;
   display: flex;
@@ -1825,6 +1825,48 @@ body {
   font-size: 11px;
 }
 .side-music-body { padding-top: 12px; }
+
+/* Müzik kartı arka planında hafif ekolayzır çubukları (çalarken görünür) */
+.side-music,
+.ambient-floating {
+  position: relative;
+  isolation: isolate;
+}
+.music-bars {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  padding: 0 12px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.music-bars.on { opacity: 0.1; }
+.music-bars span {
+  flex: 1;
+  height: 55%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(to top, var(--accent), transparent);
+  transform-origin: bottom;
+  transform: scaleY(0.15);
+  animation: music-bar ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.music-bars.on span { animation-play-state: running; }
+@keyframes music-bar {
+  0% { transform: scaleY(0.15); }
+  35% { transform: scaleY(0.7); }
+  60% { transform: scaleY(0.35); }
+  100% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-bars span { animation: none; transform: scaleY(0.4); }
+}
 
 /* Aç/kapa içerikler için yumuşak yükseklik geçişi (Collapse bileşeni) */
 .collapse {
@@ -7958,20 +8000,6 @@ body {
 .dp-accent { color: var(--accent); }
 .dp-h { font-size: 16px; font-weight: 600; margin: 8px 0 0; }
 
-/* Zaman topları: ○ 10dk, ◐ 30dk, ● 60dk */
-.tb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  box-sizing: border-box;
-}
-.tb-30 { background: linear-gradient(to bottom, transparent 50%, var(--accent) 50%); }
-.tb-60 { background: var(--accent); }
-
-.dp-pool-bar { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
-.dp-add,
 .dp-mini-btn {
   width: 22px;
   height: 22px;
@@ -7986,47 +8014,6 @@ body {
   line-height: 1;
   cursor: pointer;
 }
-.dp-kind {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: none;
-  cursor: pointer;
-  opacity: 0.55;
-}
-.dp-kind.active { border-color: var(--accent); background: var(--accent-tint-2); opacity: 1; }
-.dp-legend { font-size: 11px; margin-left: auto; }
-.dp-pool {
-  position: relative;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  transition: border-color 0.15s;
-}
-.dp-pool.over,
-.dp-habit.over { border-color: var(--accent); background: var(--accent-tint-2); }
-.dp-pool-empty { position: absolute; inset: 0; display: grid; place-items: center; }
-.dp-ball {
-  display: inline-grid;
-  place-items: center;
-  padding: 3px;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-.dp-pool .dp-ball { position: absolute; transform: translate(-50%, -50%); }
-.dp-ball.dragging { opacity: 0.25; }
-.dp-ghost {
-  position: fixed;
-  z-index: 200;
-  pointer-events: none;
-  transform: translate(-50%, -50%) scale(1.5);
-  filter: drop-shadow(0 0 6px var(--accent));
-}
-
 .dp-habits {
   list-style: none;
   margin: 0;
@@ -8052,15 +8039,43 @@ body {
 .dp-habit-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dp-habit-ic { width: 15px; height: 15px; flex: none; color: var(--accent); }
 .dp-habit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
-.dp-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 170px; }
-.dp-slots .dp-ball { padding: 2px; }
-.dp-slot {
+/* Planlanan süre slider'ı: dolu kısım --p ile boyanır */
+.dp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 150px;
+  height: 6px;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--panel-2, var(--border)) var(--p, 0%));
+  cursor: pointer;
+}
+.dp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
   width: 14px;
   height: 14px;
-  margin: 2px;
   border-radius: 50%;
-  background: var(--panel-2, var(--border));
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--accent);
 }
+.dp-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+}
+/* Plan özetindeki salt-okunur süre çubuğu */
+.dp-bar {
+  display: block;
+  width: 150px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-2, var(--border));
+  overflow: hidden;
+}
+.dp-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .dp-habit-min { font-size: 11px; font-weight: 600; color: var(--accent); text-align: right; }
 .dp-totals {
   display: flex;
@@ -8102,7 +8117,48 @@ body {
 .dp-todo.done > span { text-decoration: line-through; color: var(--muted); }
 .dp-todo-bell { width: 18px; display: grid; place-items: center; color: var(--accent); flex: none; }
 .dp-todo-when { margin-left: auto; }
-.dp-todo-actions { display: flex; gap: 6px; }
+.dp-todo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Yapılacaklar: tıklanabilir dikdörtgen bloklar */
+.dp-todo {
+  padding: 9px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.dp-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.dp-action:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-tint-2);
+  color: var(--accent);
+}
+.dp-action-ic {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 6px;
+  background: var(--accent-tint-2);
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
 .dp-mini-btn { background: none; border: 1px solid var(--border); color: var(--text); font-size: 15px; }
 .dp-mini-btn:hover { border-color: var(--accent); color: var(--accent); }
 .dp-start { align-self: flex-end; margin-top: 4px; }
@@ -8111,3 +8167,23 @@ body {
   .modal.dp-modal { grid-template-columns: 1fr; gap: 18px; padding: 22px 16px 16px; }
   .dp-welcome { font-size: 22px; margin-bottom: 6px; }
 }
+
+/* --- Hafta görünümü: yan paneller tablodan uzun olmaz ----------------- */
+/* contain: size → panel içeriği satır yüksekliğini büyütmez; yükseklik
+   tabloya (week-main) göre esner, taşan içerik panel içinde kayar. */
+@media (min-width: 761px) {
+  .week-layout > .timer-panel,
+  .week-layout > .right-panel {
+    contain: size;
+  }
+}
+/* Tablonun altındaki "Bugünün Planı" kartı (eski gün detayı yerinde) */
+.plan-summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 18px;
+}
+.plan-summary-empty { margin: 0; }

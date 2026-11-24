@@ -26,7 +26,7 @@ TimeNodes — a weekly time-tracking webapp (Turkish UI). React + TypeScript + V
 - `App.tsx` keeps the "current week" (`week`) and optionally a "viewed week" (`viewedWeek`, when browsing history from the Weeks page) as full `WeekData` objects in state.
 - All edits go through `applyWeek(newWeek)`, which diffs `oldWeek` vs `newWeek` and calls `persist()`. `persist()` queues an async job on a `chain` ref (a promise chain) so DB writes happen strictly in order and don't race — diffs cover added/removed/reordered habits, changed cell minutes/breaks/notes, and changed day notes.
 - Timers (`ActiveTimer[]`) are NOT persisted to Supabase — only to localStorage, since they represent a live in-progress session on this device. When a timer finishes (`finishTimer`), its accumulated minutes are folded into `week.minutes`/`week.breaks` and persisted via `applyWeek`.
-- A 20s interval in `App.tsx` auto-finishes timers that exceed an 8-hour cap and reloads the page on day rollover (deferred while a modal/note page is open via `reloadBlockedRef`).
+- A 20s interval in `App.tsx` auto-finishes timers that exceed a cap (4 hours in free mode, 8 hours for pomodoro; overshoot from a sleeping tab is trimmed), plays a soft chime every 30 minutes for running free-mode timers, and reloads the page on day rollover (deferred while a modal/note page is open via `reloadBlockedRef`).
 
 ### Components (`src/components/`)
 - `WeekGrid.tsx` — the main weekly table (habits × 7 days), drag-to-reorder habits, opens `CellPopover` for a cell.

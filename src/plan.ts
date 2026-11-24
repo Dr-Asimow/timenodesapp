@@ -4,9 +4,11 @@ import type { TimeBall } from "./types";
 export const PLAN_XP_PER_MIN = 1;
 export const PLAN_COIN_PER_MIN = 1;
 
-export const BALL_DURATIONS = [10, 30, 60] as const;
+// Günlük plan slider'ı: 5 dk adım, etkinlik başına en fazla 10 saat
+export const PLAN_STEP_MIN = 5;
+export const PLAN_MAX_MIN = 600;
 
-// Etkinliklere dağıtılmış (havuzda olmayan) topların toplam dakikası
+// Etkinliklere verilen planlı sürelerin toplam dakikası (havuzdakiler hariç)
 export function plannedMinutes(balls: TimeBall[], habitId?: string): number {
   return balls
     .filter((b) => (habitId ? b.habitId === habitId : b.habitId !== null))

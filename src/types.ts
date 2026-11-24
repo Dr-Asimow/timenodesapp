@@ -100,6 +100,15 @@ export type TopicMinute = {
   min: number;
 };
 
+// İstatistik dağılımı için konu serisi: yıl-içi günlük kırılım + tüm-zamanlar
+// toplamı. Aralık (hafta/ay/yıl/tüm) filtresi bu veriden hesaplanır.
+export type TopicSeries = {
+  topicId: string;
+  name: string;
+  daily: Record<string, number>; // yıl içi gün ISO → dk
+  allMin: number;                // tüm zamanlar toplamı (bu konu)
+};
+
 export type AppState = {
   username: string;
   week: WeekData;
@@ -148,7 +157,7 @@ export type TimerSettings = {
 // Günlük plan zaman topu: her top ayrı bir nesne. habitId null = havuzda.
 export type TimeBall = {
   id: string;
-  duration: 10 | 30 | 60; // dakika
+  duration: number; // dakika (eski kayıtlar 10/30/60'lık top; yeniler slider değeri)
   habitId: string | null;
 };
 

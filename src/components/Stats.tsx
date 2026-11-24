@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatMinutes } from "../heat";
 import { mondayOf, addDays, toISODate } from "../storage";
 import type { HabitSeries, YearStats } from "../db";
-import type { TopicMinute } from "../types";
+import type { TopicSeries } from "../types";
 
 const MONTHS_TR = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -26,6 +26,31 @@ function dayLabel(iso: string): string {
 }
 
 type DistRange = "all" | "year" | "month" | "week";
+
+// Konu serilerini seçili aralığa göre dakikaya indir (çubuklarla aynı mantık):
+// tüm → allMin, yıl → günlük toplam, ay/hafta → o günlerin toplamı.
+function topicMinutesOf(
+  series: TopicSeries[],
+  range: DistRange,
+  weekISOs: string[],
+  monthISOs: string[]
+): { topicId: string; name: string; min: number }[] {
+  const sumDays = (t: TopicSeries, isos: string[]) =>
+    isos.reduce((acc, iso) => acc + (t.daily[iso] ?? 0), 0);
+  return series
+    .map((t) => ({
+      topicId: t.topicId,
+      name: t.name,
+      min:
+        range === "all"
+          ? t.allMin
+          : range === "year"
+          ? Object.values(t.daily).reduce((a, b) => a + b, 0)
+          : sumDays(t, range === "month" ? monthISOs : weekISOs),
+    }))
+    .filter((t) => t.min > 0)
+    .sort((a, b) => b.min - a.min);
+}
 type TrendMode = "weekly" | "monthly";
 
 export function Stats({
@@ -38,7 +63,7 @@ export function Stats({
   weekTotalMin: number;
   currentWeek: number;
   stats: YearStats | null;
-  topicsByHabit: Record<string, TopicMinute[]>;
+  topicsByHabit: Record<string, TopicSeries[]>;
 }) {
   const [mode, setMode] = useState<TrendMode>("weekly");
   const [offset, setOffset] = useState(0); // 0 = bu hafta/ay, negatif = geçmiş
@@ -120,7 +145,12 @@ export function Stats({
         ) : (
           <div className="habit-bars">
             {distribution.map((h, i) => {
-              const topics = topicsByHabit[h.id] ?? [];
+              const topics = topicMinutesOf(
+                topicsByHabit[h.id] ?? [],
+                range,
+                thisWeekISOs,
+                thisMonthISOs
+              );
               const expanded = expandedId === h.id;
               const topicSum = topics.reduce((a, t) => a + t.min, 0);
               const untracked = Math.max(0, h.min - topicSum);

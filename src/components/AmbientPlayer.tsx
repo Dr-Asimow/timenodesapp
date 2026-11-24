@@ -307,6 +307,30 @@ function YouTubeControls({ yt, favs }: { yt: YouTubeApi; favs?: MusicPlaylistsAp
   );
 }
 
+// Kart arka planında hafif ekolayzır çubukları. YouTube iframe'inin sesi
+// okunamadığı için gerçek ses analizi değil; çalarken rastgele ritimle oynar.
+const BAR_COUNT = 22;
+const BARS = Array.from({ length: BAR_COUNT }, (_, i) => ({
+  dur: 0.7 + ((i * 37) % 9) / 10, // 0.7–1.5 sn
+  delay: -((i * 53) % 13) / 10, // farklı fazlardan başlasın
+}));
+
+function MusicBars({ active }: { active: boolean }) {
+  return (
+    <div className={"music-bars" + (active ? " on" : "")} aria-hidden>
+      {BARS.map((b, i) => (
+        <span
+          key={i}
+          style={{
+            animationDuration: `${b.dur}s`,
+            animationDelay: `${b.delay}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 // Sağ paneldeki müzik kartı: tek satırlık başlıktan açılır/kapanır.
 // Player App kökünde sabit olduğundan kart kapalıyken müzik çalmaya devam eder.
 export function MusicCard({
@@ -340,6 +364,7 @@ export function MusicCard({
 
   return (
     <div className="side-card side-music">
+      <MusicBars active={anyPlaying} />
       <button
         type="button"
         className="side-music-head"
@@ -407,6 +432,7 @@ export function MusicFloating({
 
   return (
     <aside className="ambient-floating">
+      <MusicBars active={anyPlaying} />
       <div className="ambient-float-head">
         <span className="ambient-float-title">Müzik</span>
         <button

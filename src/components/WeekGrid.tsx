@@ -1,17 +1,14 @@
-import { useEffect, useState } from "react";
-import type { ActiveTimer, Habit, TodoItem, WeekData } from "../types";
+import { useState, type ReactNode } from "react";
+import type { ActiveTimer, Habit, WeekData } from "../types";
 import { addDays, newId, toISODate } from "../storage";
 import { isRunning } from "../timer";
 import { heatLevel, formatMinutes, healthTier } from "../heat";
-import { loadDayTodos, type HabitHealthLite } from "../db";
+import type { HabitHealthLite } from "../db";
 import { CellPopover } from "./CellPopover";
-import { IconNote, IconCheck, IconCircle } from "./Icons";
+import { IconNote } from "./Icons";
 import { HabitIcon, HabitIconPicker } from "./HabitIcon";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-const FULL_DAY_LABELS = [
-  "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar",
-];
 const MONTHS_TR = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
@@ -28,7 +25,6 @@ export function WeekGrid({
   onArchiveHabit,
   sel,
   onSelChange,
-  onOpenDayNote,
   onOpenHabitPage,
   prevTotals,
   health,
@@ -36,6 +32,7 @@ export function WeekGrid({
   onPrevWeek,
   onNextWeek,
   onToday,
+  bottom,
 }: {
   week: WeekData;
   userId: string;
@@ -48,8 +45,6 @@ export function WeekGrid({
   // Seçili hücre (popover) App'te tutulur ki DayPanel de açabilsin
   sel: CellSel;
   onSelChange: (sel: CellSel) => void;
-  // O günün günlüğünü (Not Defteri) aç
-  onOpenDayNote: (dayISO: string, label: string) => void;
   // Etkinliğin kalıcı not sayfasını aç
   onOpenHabitPage: (habitId: string, name: string) => void;
   // Geçen haftanın alışkanlık bazında toplam çalışma dk'sı (habitId→dk)
@@ -59,6 +54,8 @@ export function WeekGrid({
   onPrevWeek: () => void;
   onNextWeek: () => void;
   onToday: () => void;
+  // Tablonun altında gösterilen kart (bugünün planı)
+  bottom?: ReactNode;
 }) {
   const setSel = onSelChange;
   const [newHabit, setNewHabit] = useState("");
@@ -69,7 +66,7 @@ export function WeekGrid({
     id: string;
     name: string;
   } | null>(null);
-  // Gün detayı panelinde seçili gün (0..6) — varsayılan: bugün
+  // Seçili gün sütunu (0..6, vurgulanır) — varsayılan: bugün
   const [selectedDay, setSelectedDay] = useState<number>(() => {
     const iso = toISODate(new Date());
     for (let i = 0; i < 7; i++) {
@@ -77,9 +74,6 @@ export function WeekGrid({
     }
     return 0;
   });
-  // Seçili günün gündemi (gün detayı paneli)
-  const [dayTodos, setDayTodos] = useState<TodoItem[]>([]);
-  const [dayTodosLoading, setDayTodosLoading] = useState(true);
   // Sürükle-bırak yeniden sıralama
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
@@ -96,26 +90,6 @@ export function WeekGrid({
       isToday: toISODate(d) === todayISO,
     };
   });
-
-  const selectedISO = toISODate(addDays(week.startDate, selectedDay));
-
-  useEffect(() => {
-    let cancel = false;
-    setDayTodosLoading(true);
-    loadDayTodos(selectedISO)
-      .then((t) => {
-        if (!cancel) {
-          setDayTodos(t);
-          setDayTodosLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancel) setDayTodosLoading(false);
-      });
-    return () => {
-      cancel = true;
-    };
-  }, [selectedISO]);
 
   function setMinutes(habitId: string, day: number, value: number) {
     const next = Math.max(0, value);
@@ -213,19 +187,6 @@ export function WeekGrid({
       ? `${rangeStart.date} – ${rangeEnd.date} ${MONTHS_TR[endMonth]} ${week.year}`
       : `${rangeStart.date} ${MONTHS_TR[startMonth]} – ${rangeEnd.date} ${MONTHS_TR[endMonth]} ${week.year}`;
 
-  // Heatmap altındaki "Gün detayı" paneli için seçili güne ait veriler
-  const selectedTotal = colTotal(selectedDay);
-  const selectedWorked = week.habits
-    .map((h) => ({
-      name: h.name,
-      color: h.color,
-      work: week.minutes[h.id]?.[selectedDay] ?? 0,
-    }))
-    .filter((b) => b.work > 0);
-  const selectedLabel = `${days[selectedDay].date} ${
-    MONTHS_TR[days[selectedDay].iso.getMonth()]
-  } ${FULL_DAY_LABELS[selectedDay]}`;
-  const selectedTodoItems = dayTodos.filter((t) => !t.habitId);
 
   return (
     <>
@@ -500,77 +461,7 @@ export function WeekGrid({
         <span className="muted small">Çok</span>
       </div>
 
-      <div className="day-detail">
-        <div className="day-detail-head">
-          <span>
-            <span className="ds-dot" /> {selectedLabel}
-          </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span className="day-detail-total">
-              Toplam {formatMinutes(selectedTotal)}
-            </span>
-            <button
-              className="notebook-btn-sm"
-              onClick={() => onOpenDayNote(selectedISO, selectedLabel)}
-            >
-              📓 Günlük
-            </button>
-          </div>
-        </div>
-        <div className="day-detail-cols">
-          <div className="day-detail-col">
-            <h4 className="ds-title">Aktiviteler</h4>
-            {selectedWorked.length === 0 ? (
-              <p className="muted small">Bu gün kayıtlı süre yok.</p>
-            ) : (
-              <div className="habit-bars">
-                {selectedWorked.map((b) => (
-                  <div className="habit-bar-row" key={b.name}>
-                    <span className="habit-bar-name">
-                      <span
-                        className="habit-dot"
-                        style={{ background: b.color || "var(--accent)" }}
-                      />
-                      <span className="habit-bar-name-text">{b.name}</span>
-                    </span>
-                    <div className="habit-bar-track">
-                      <div
-                        className="habit-bar-fill"
-                        style={{
-                          width: `${
-                            selectedTotal > 0 ? (b.work / selectedTotal) * 100 : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    <span className="habit-bar-val">{formatMinutes(b.work)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="day-detail-col">
-            <h4 className="ds-title">Yapılacaklar</h4>
-            {dayTodosLoading ? (
-              <p className="muted small">Yükleniyor…</p>
-            ) : selectedTodoItems.length === 0 ? (
-              <p className="muted small">Bu güne yapılacak eklenmemiş.</p>
-            ) : (
-              <div className="ds-list">
-                {selectedTodoItems.map((it) => (
-                  <div
-                    className={`ds-item todo ${it.done ? "done" : ""}`}
-                    key={it.id}
-                  >
-                    <span className="ds-check">{it.done ? <IconCheck size={13} /> : <IconCircle size={13} />}</span>
-                    <span className="ds-item-text">{it.title}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      {bottom}
 
       {sel
         ? (() => {
