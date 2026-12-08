@@ -9,6 +9,9 @@ import { IconNote } from "./Icons";
 import { HabitIcon, HabitIconPicker } from "./HabitIcon";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const FULL_DAY_LABELS = [
+  "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar",
+];
 const MONTHS_TR = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
@@ -26,6 +29,7 @@ export function WeekGrid({
   sel,
   onSelChange,
   onOpenHabitPage,
+  onOpenDayNote,
   prevTotals,
   health,
   viewingOther,
@@ -47,6 +51,8 @@ export function WeekGrid({
   onSelChange: (sel: CellSel) => void;
   // Etkinliğin kalıcı not sayfasını aç
   onOpenHabitPage: (habitId: string, name: string) => void;
+  // O günün günlüğünü aç
+  onOpenDayNote: (dayISO: string, label: string) => void;
   // Geçen haftanın alışkanlık bazında toplam çalışma dk'sı (habitId→dk)
   prevTotals: Record<string, number> | null;
   // Hafta gezinmesi: önceki/sonraki hafta ve güncel haftaya dön
@@ -242,8 +248,14 @@ export function WeekGrid({
                   {d.isToday ? <span className="today-dot" /> : null}
                   <button
                     className="day-head-btn"
-                    title="Gün detayını göster"
-                    onClick={() => setSelectedDay(i)}
+                    title="Günün günlüğünü aç"
+                    onClick={() => {
+                      setSelectedDay(i);
+                      onOpenDayNote(
+                        toISODate(d.iso),
+                        `${d.date} ${MONTHS_TR[d.iso.getMonth()]} ${FULL_DAY_LABELS[i]}`,
+                      );
+                    }}
                   >
                     <span className="day-label">{d.label}</span>
                     <span className="day-date">{d.date}</span>

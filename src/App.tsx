@@ -1347,6 +1347,7 @@ export function App() {
                 onOpenHabitPage={(habitId, name) =>
                   setHabitPageTarget({ habitId, name })
                 }
+                onOpenDayNote={(day, label) => setNoteTarget({ day, label })}
                 prevTotals={prevTotals}
                 health={viewingOther ? null : healthMap}
                 viewingOther={viewingOther}
