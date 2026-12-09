@@ -79,6 +79,7 @@ import { TimerPanel } from "./components/TimerPanel";
 import { RightPanel } from "./components/RightPanel";
 import { DailyPlanModal, PlanSummary } from "./components/DailyPlanModal";
 import { ShopPage } from "./components/ShopPage";
+import { ActivationPage } from "./components/ActivationPage";
 import { NotePage } from "./components/note/NotePage";
 import { HabitDetailPage } from "./components/HabitDetailPage";
 import { HabitsPage } from "./components/HabitsPage";
@@ -125,6 +126,16 @@ function StatsIcon() {
       <rect x="2"  y="10" width="4" height="7" rx="1" opacity="0.75"/>
       <rect x="7"  y="6"  width="4" height="11" rx="1"/>
       <rect x="12" y="2"  width="4" height="15" rx="1" opacity="0.85"/>
+    </svg>
+  );
+}
+function ActivationIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"
+      stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="1.5" y="2" width="15" height="14" rx="1.5"/>
+      <path d="M1.5 6h15M6 6v10"/>
+      <path d="M8.5 11.5l1.5 1.5 3-3.5"/>
     </svg>
   );
 }
@@ -1498,6 +1509,11 @@ export function App() {
           <FriendsPage friendCode={friendCode} />
         ) : view === "shop" ? (
           <ShopPage />
+        ) : view === "activation" ? (
+          <ActivationPage
+            userId={userId ?? ""}
+            onOpenDayNote={(day, label) => setNoteTarget({ day, label })}
+          />
         ) : (
           <Profile
             userId={userId ?? ""}
@@ -1562,6 +1578,7 @@ export function App() {
             { icon: <StatsIcon />, label: "İstatistikler", onClick: () => navigate("stats"), active: view === "stats" },
             { icon: <FriendsIcon />, label: "Arkadaşlar", onClick: () => navigate("friends"), active: view === "friends" },
             { icon: <ShopIcon />, label: "Shop", onClick: () => navigate("shop"), active: view === "shop" },
+            { icon: <ActivationIcon />, label: "Aktivasyon Çizelgesi", onClick: () => navigate("activation"), active: view === "activation" },
             { icon: <SettingsIcon />, label: "Ayarlar", onClick: () => navigate("profile"), active: view === "profile" },
           ] satisfies DockItemData[]}
         />

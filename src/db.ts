@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
+import type { ActivationEntry, DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
 import {
   isoWeekNumber,
   toISODate,
@@ -1467,4 +1467,68 @@ export async function loadHabitsHealth(): Promise<Record<string, HabitHealthLite
     };
   }
   return out;
+}
+
+// ── Aktivasyon çizelgesi (activation_entries) ───────────────────────
+
+type ActivationRow = {
+  id: string;
+  day: string;
+  start_time: string;
+  end_time: string;
+  name: string;
+  wanting: number;
+  enjoyment: number;
+  achievement: number;
+  note: string | null;
+};
+
+// Bir tarih aralığındaki (dahil) kayıtlar
+export async function loadActivationEntries(
+  fromISO: string,
+  toISO: string
+): Promise<ActivationEntry[]> {
+  const { data, error } = await supabase
+    .from("activation_entries")
+    .select("id,day,start_time,end_time,name,wanting,enjoyment,achievement,note")
+    .gte("day", fromISO)
+    .lte("day", toISO)
+    .order("start_time");
+  if (error) throw error;
+  return ((data as ActivationRow[]) ?? []).map((r) => ({
+    id: r.id,
+    day: r.day,
+    start: r.start_time,
+    end: r.end_time,
+    name: r.name,
+    wanting: r.wanting,
+    enjoyment: r.enjoyment,
+    achievement: r.achievement,
+    note: r.note ?? "",
+  }));
+}
+
+// Ekle veya güncelle (id istemcide üretilir)
+export async function saveActivationEntry(
+  userId: string,
+  e: ActivationEntry
+): Promise<void> {
+  const { error } = await supabase.from("activation_entries").upsert({
+    id: e.id,
+    user_id: userId,
+    day: e.day,
+    start_time: e.start,
+    end_time: e.end,
+    name: e.name,
+    wanting: e.wanting,
+    enjoyment: e.enjoyment,
+    achievement: e.achievement,
+    note: e.note,
+  });
+  if (error) throw error;
+}
+
+export async function deleteActivationEntry(id: string): Promise<void> {
+  const { error } = await supabase.from("activation_entries").delete().eq("id", id);
+  if (error) throw error;
 }

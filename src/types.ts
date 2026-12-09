@@ -167,3 +167,16 @@ export type DailyPlan = {
   balls: TimeBall[];
   opened: boolean;
 };
+
+// Haftalık Aktivasyon Çizelgesi kaydı (activation_entries tablosu)
+export type ActivationEntry = {
+  id: string;
+  day: string; // ISO tarih (YYYY-MM-DD)
+  start: string; // "HH:MM"
+  end: string; // "HH:MM"
+  name: string;
+  wanting: number; // İsteklilik 0–10 (aktiviteden önce)
+  enjoyment: number; // Hoşlanma 0–10 (sonra)
+  achievement: number; // Başarı 0–10 (sonra)
+  note: string; // Aktivite notu (boş olabilir)
+};

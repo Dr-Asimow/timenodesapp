@@ -1,4 +1,4 @@
-export type View = "week" | "weeks" | "profile" | "stats" | "friends" | "shop" | "notes";
+export type View = "week" | "weeks" | "profile" | "stats" | "friends" | "shop" | "notes" | "activation";
 
 export function initials(name: string): string {
   const s = name.trim();

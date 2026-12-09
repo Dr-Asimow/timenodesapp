@@ -8187,3 +8187,130 @@ body {
   gap: 2px 18px;
 }
 .plan-summary-empty { margin: 0; }
+
+/* --- Haftalık Aktivasyon Çizelgesi (deneysel) ------------------------- */
+.act-page { display: flex; flex-direction: column; gap: 10px; }
+.act-title { font-size: 22px; font-weight: 700; margin: 8px 0 0; }
+.act-desc { margin: 0; max-width: 760px; }
+.act-err { color: var(--danger); margin: 0; }
+.act-scroll { overflow-x: auto; }
+.act-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.act-table th,
+.act-table td { border: 1px solid var(--border); }
+.act-table thead th {
+  padding: 8px 6px;
+  font-weight: 600;
+  background: var(--panel-2, var(--panel));
+}
+.act-table thead th.today { color: var(--accent); }
+.act-day-name { display: block; }
+.act-day-date { display: block; font-size: 11px; font-weight: 400; opacity: 0.7; }
+.act-cell {
+  vertical-align: top;
+  height: 160px;
+  padding: 6px;
+}
+.act-cell.today { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.act-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 9px;
+  margin-bottom: 6px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.act-item:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.act-item-time { font-size: 12px; font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.act-item-name { font-size: 14px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.act-item-scores { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.act-chip {
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--panel);
+  white-space: nowrap;
+}
+.act-chip b { font-size: 13px; }
+.act-add {
+  display: block;
+  margin: 2px auto 0;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: var(--border);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 22px;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.act-cell:hover .act-add,
+.act-add:focus-visible { opacity: 1; }
+
+.modal.act-modal {
+  position: relative;
+  width: 460px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.act-x { position: absolute; top: 14px; right: 16px; }
+.act-modal-title { font-size: 20px; font-weight: 700; margin: 0; }
+.act-modal-day { margin-top: -8px; }
+.act-field { display: flex; align-items: center; gap: 10px; }
+.act-field > span { width: 110px; flex-shrink: 0; font-size: 14px; }
+.act-times { display: flex; align-items: center; gap: 8px; }
+.act-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.act-scales { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.act-scale { display: grid; grid-template-columns: 160px 1fr 130px; align-items: center; gap: 10px; font-size: 14px; }
+.act-range { width: 100%; }
+.act-scale-val { font-size: 12px; }
+.act-actions { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
+.act-del { color: var(--danger); }
+@media (max-width: 560px) {
+  .act-scale { grid-template-columns: 1fr; gap: 4px; }
+  .act-field { flex-direction: column; align-items: stretch; }
+}
+.act-time-input { width: 80px; flex: none; text-align: center; font-variant-numeric: tabular-nums; }
+.act-time-input.invalid { border-color: var(--danger); }
+.act-time-input::placeholder { color: var(--muted, #8a8f98); opacity: 0.7; }
+.act-table thead th { padding: 0; }
+.act-day-btn {
+  display: block;
+  width: 100%;
+  padding: 8px 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.act-day-btn:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.act-note { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.act-note-title { font-size: 14px; font-weight: 600; }
+.act-note-input { resize: vertical; min-height: 64px; }
