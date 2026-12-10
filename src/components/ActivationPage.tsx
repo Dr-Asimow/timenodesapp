@@ -171,10 +171,6 @@ export function ActivationPage({
       </div>
 
       <h2 className="act-title">Haftalık Aktivasyon Çizelgesi</h2>
-      <p className="act-desc muted small">
-        Hafta boyunca yaptığın aktiviteleri ilgili saatlere yaz. Aktiviteden önce
-        isteklilik (İ); sonra hoşlanma (H) ve başarı (B) düzeyini 0–10 arasında puanla.
-      </p>
 
       {err ? <p className="act-err">{err}</p> : null}
 
