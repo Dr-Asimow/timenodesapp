@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ActiveTimer } from "../types";
 import { workMinutes } from "../timer";
 import { IconCoin } from "./Icons";
+import { playCoin } from "../alarm";
 
 const PENDING_CAP = 500; // 0026_coins.sql ile aynı sınır
 
@@ -40,7 +41,14 @@ export function CoinHud({
       {shown > 0 ? (
         <button
           className={`coin-harvest${full ? " full" : ""}${pending > 0 ? "" : " waiting"}`}
-          onClick={pending > 0 ? onHarvest : undefined}
+          onClick={
+            pending > 0
+              ? () => {
+                  playCoin();
+                  onHarvest();
+                }
+              : undefined
+          }
           title={
             pending > 0
               ? full

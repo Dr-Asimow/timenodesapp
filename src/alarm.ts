@@ -27,10 +27,17 @@ for (const ev of ["pointerdown", "pointerup", "keydown"]) {
 }
 
 // t0 anında tek bir sinüs tonu çal
-function tone(c: AudioContext, freq: number, t0: number, dur: number, vol: number) {
+function tone(
+  c: AudioContext,
+  freq: number,
+  t0: number,
+  dur: number,
+  vol: number,
+  type: OscillatorType = "sine"
+) {
   const osc = c.createOscillator();
   const gain = c.createGain();
-  osc.type = "sine";
+  osc.type = type;
   osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.0001, t0);
   gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
@@ -59,5 +66,16 @@ export function playChime(): void {
     tone(c, 990, c.currentTime + 0.18, 0.6, 0.12);
   } catch {
     // sesi destekanmıyorsa sessizce geç
+  }
+}
+
+// Coin toplama sesi: kısa, parlak iki notalı "bling"
+export function playCoin(): void {
+  try {
+    const c = audio();
+    tone(c, 988, c.currentTime, 0.09, 0.12, "triangle");
+    tone(c, 1319, c.currentTime + 0.07, 0.35, 0.12, "triangle");
+  } catch {
+    // ses desteklenmiyorsa sessizce geç
   }
 }
