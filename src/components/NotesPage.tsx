@@ -5,7 +5,9 @@ import {
   loadNoteCards,
   saveNoteCard,
   type NoteCard,
+  type PageDoc,
 } from "../db";
+import { NoteEditor } from "./note/NoteEditor";
 import { newId, toISODate } from "../storage";
 
 // Popup'ta düzenlenen not (henüz kaydedilmemiş olabilir)
@@ -40,6 +42,47 @@ function fmtDay(dayISO: string): string {
     day: "numeric",
     month: "short",
   });
+}
+
+// Not gövdesi Tiptap JSON'u (string) olarak saklanır. Eski notlar düz metin:
+// onları satır satır paragrafa çevirip editöre veririz.
+function parseBody(body: string): PageDoc | null {
+  if (!body.trim()) return null;
+  if (body.startsWith("{")) {
+    try {
+      const d = JSON.parse(body);
+      if (d && d.type === "doc") return d as PageDoc;
+    } catch {
+      /* düz metin say */
+    }
+  }
+  return {
+    type: "doc",
+    content: body.split("\n").map((line) =>
+      line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }
+    ),
+  };
+}
+
+// Kart önizlemesi / hatırlatıcı ve to-do açıklaması için düz metin
+type PMNode = { type?: string; text?: string; content?: PMNode[] };
+function bodyText(body: string): string {
+  const doc = parseBody(body) as PMNode | null;
+  if (!doc) return "";
+  const lines: string[] = [];
+  const inline = (n: PMNode): string =>
+    n.text ?? (n.content ?? []).map(inline).join("");
+  const walk = (n: PMNode) => {
+    const kids = n.content ?? [];
+    // Metin içeren blok (paragraf, başlık…) → tek satır
+    if (kids.some((k) => k.type === "text" || k.type === "hardBreak")) {
+      lines.push(inline(n));
+    } else {
+      kids.forEach(walk);
+    }
+  };
+  walk(doc);
+  return lines.join("\n").trim();
 }
 
 // Supabase hataları Error örneği değil, düz nesne: mesajını çıkar
@@ -99,7 +142,7 @@ export function NotesPage({
 
   // Taslağı kaydet; boş yeni notu kaydetmeden geç
   async function persist(d: Draft): Promise<Draft | null> {
-    if (d.isNew && !d.title.trim() && !d.body.trim()) return null;
+    if (d.isNew && !d.title.trim() && !bodyText(d.body)) return null;
     const saved = await saveNoteCard(userId, {
       id: d.id,
       title: d.title.trim(),
@@ -149,7 +192,7 @@ export function NotesPage({
     setBusy(true);
     setErr(null);
     try {
-      await onAddReminder(draft.title.trim(), at.toISOString(), draft.body.trim() || undefined);
+      await onAddReminder(draft.title.trim(), at.toISOString(), bodyText(draft.body) || undefined);
       const saved = await persist({ ...draft, reminderAt: at.toISOString() });
       if (saved) setDraft(saved);
       setPicker(null);
@@ -174,7 +217,7 @@ export function NotesPage({
     setErr(null);
     try {
       await addTodo(userId, calendarInput, null, draft.title.trim(), 999, {
-        description: draft.body.trim() || null,
+        description: bodyText(draft.body) || null,
         difficulty: null,
         deadline: null,
       });
@@ -202,7 +245,7 @@ export function NotesPage({
         {notes.map((n) => (
           <button className="ncard" key={n.id} onClick={() => openDraft(n)}>
             <span className="ncard-title">{n.title || "Başlıksız not"}</span>
-            {n.body ? <span className="ncard-body">{n.body}</span> : null}
+            {bodyText(n.body) ? <span className="ncard-body">{bodyText(n.body)}</span> : null}
             {n.reminderAt || n.calendarDay ? (
               <span className="ncard-badges">
                 {n.reminderAt ? (
@@ -227,12 +270,17 @@ export function NotesPage({
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               placeholder="Başlık"
             />
-            <textarea
-              className="note-modal-body"
-              value={draft.body}
-              onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-              placeholder="Notunu yaz…"
-            />
+            {/* Günlükteki zengin editör (kalın, italik, başlık, liste, '/' menüsü…) */}
+            <div className="note-modal-body note-card-editor">
+              <NoteEditor
+                key={draft.id}
+                userId={userId}
+                content={parseBody(draft.body)}
+                onChange={(doc) =>
+                  setDraft((cur) => (cur ? { ...cur, body: JSON.stringify(doc) } : cur))
+                }
+              />
+            </div>
 
             {/* İsteğe bağlı eklemeler: tıklayınca ayrı küçük popup'ta tarih seçilir */}
             <div className="note-modal-tools">

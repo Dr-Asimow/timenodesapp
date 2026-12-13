@@ -8499,7 +8499,19 @@ body {
   font-size: 14px;
   outline: none;
 }
-.note-modal-body:focus { border-color: var(--accent); }
+.note-modal-body:focus,
+.note-modal-body:focus-within { border-color: var(--accent); }
+/* Not kartı popup'ındaki zengin editör: kompakt, içerik uzarsa kaydırılır */
+.note-card-editor {
+  max-height: 55vh;
+  overflow: auto;
+  padding-left: 22px; /* sürükleme tutamacına yer */
+}
+.note-card-editor .note-toolbar { background: var(--panel); }
+.note-card-editor .note-content .ProseMirror {
+  min-height: 160px;
+  font-size: 15px;
+}
 .note-modal { height: auto; max-height: 90vh; overflow: auto; }
 .note-modal .modal-actions { flex-direction: row; }
 /* İsteğe bağlı eklemeler: küçük, sessiz çipler */
