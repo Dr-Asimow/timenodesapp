@@ -8,6 +8,7 @@ import type { MusicPlaylistsApi } from "../useMusicPlaylists";
 import { MusicCard } from "./AmbientPlayer";
 import { Collapse } from "./Collapse";
 import { IconBell, IconCheck, IconPlan } from "./Icons";
+import { toISODate } from "../storage";
 
 type RightTab = "hatirlatici" | "todo";
 
@@ -157,13 +158,18 @@ function ReminderTab({
     return () => clearInterval(id);
   }, []);
 
+  // Panelde yalnız bugünün (yerel saatle 00.00–23.59) hatırlatıcıları görünür;
+  // dakikalık tik sayesinde gece yarısı geçince liste kendiliğinden yenilenir
+  const todayISO = toISODate(new Date());
+  const todays = reminders.filter((r) => toISODate(new Date(r.target_at)) === todayISO);
+
   return (
     <div className="rtab-inner">
-      {reminders.length === 0 ? (
-        <p className="rtab-empty muted small">Henüz hatırlatıcı eklenmemiş.</p>
+      {todays.length === 0 ? (
+        <p className="rtab-empty muted small">Bugün için hatırlatıcı yok.</p>
       ) : (
         <ul className="rtab-list">
-          {reminders.map((r) => {
+          {todays.map((r) => {
             const { label, expired } = fmtCountdown(r.target_at);
             return (
               <li key={r.id} className={`rtab-item reminder-item${expired ? " expired" : ""}`}>
