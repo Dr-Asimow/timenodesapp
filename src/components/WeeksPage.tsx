@@ -90,7 +90,7 @@ export function WeeksPage({
     return { w, monthLabel: showMonth ? MONTHS[wMonth] : "" };
   });
 
-  // Tek ısı hücresi (yıllık + aylık ortak): tıkla→popup, hover→ipucu
+  // Tek ısı hücresi (yıllık harita): tıkla→popup, hover→ipucu
   const cell = (date: Date, key: string) => {
     const iso = toISODate(date);
     const dk = daily[iso] ?? 0;
@@ -181,31 +181,6 @@ export function WeeksPage({
               </div>
             ))}
           </div>
-        </div>
-      </div>
-
-      {/* Aylık ısı haritası (timeline) */}
-      <div className="heatmap-section">
-        <h3 className="heatmap-title">Aylık ısı haritası</h3>
-        <div className="month-heat-strip">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((m) => {
-            const first = new Date(year, m, 1);
-            const offset = (first.getDay() + 6) % 7;
-            const daysInMonth = new Date(year, m + 1, 0).getDate();
-            return (
-              <div className="month-heat" key={m}>
-                <div className="month-heat-title">{MONTHS[m]}</div>
-                <div className="month-heat-grid">
-                  {Array.from({ length: offset }).map((_, i) => (
-                    <div key={`e${i}`} className="heat-cell empty" />
-                  ))}
-                  {Array.from({ length: daysInMonth }).map((_, i) =>
-                    cell(new Date(year, m, i + 1), `${m}:${i}`)
-                  )}
-                </div>
-              </div>
-            );
-          })}
         </div>
       </div>
 

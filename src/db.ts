@@ -233,6 +233,37 @@ export async function loadMyFriendCode(): Promise<string | null> {
   return (data?.friend_code as string) ?? null;
 }
 
+// ── Time coin cüzdanı (bkz. 0026_coins.sql) ─────────────────────────
+export type CoinWallet = { coins: number; pending: number };
+
+function walletFrom(data: unknown): CoinWallet {
+  const r = (Array.isArray(data) ? data[0] : data) as Partial<CoinWallet> | null;
+  return { coins: r?.coins ?? 0, pending: r?.pending ?? 0 };
+}
+
+export async function loadCoinWallet(): Promise<CoinWallet> {
+  const { data, error } = await supabase
+    .from("coin_wallets")
+    .select("coins,pending")
+    .maybeSingle();
+  if (error) throw error;
+  return walletFrom(data);
+}
+
+// Odak dakikası kadar bekleyen coin ekler (sunucu 500 ile sınırlar)
+export async function addPendingCoins(amount: number): Promise<CoinWallet> {
+  const { data, error } = await supabase.rpc("add_pending_coins", { amount });
+  if (error) throw error;
+  return walletFrom(data);
+}
+
+// Bekleyen coin'i ana bakiyeye aktarır
+export async function harvestCoins(): Promise<CoinWallet> {
+  const { data, error } = await supabase.rpc("harvest_coins");
+  if (error) throw error;
+  return walletFrom(data);
+}
+
 export async function signOut() {
   await supabase.auth.signOut();
 }
@@ -1530,5 +1561,70 @@ export async function saveActivationEntry(
 
 export async function deleteActivationEntry(id: string): Promise<void> {
   const { error } = await supabase.from("activation_entries").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// --- Not kartları (note_cards) -----------------------------------------
+
+export type NoteCard = {
+  id: string;
+  title: string;
+  body: string;
+  reminderAt: string | null; // ISO timestamp
+  calendarDay: string | null; // YYYY-MM-DD
+  updatedAt: string;
+};
+
+function toNoteCard(r: Record<string, unknown>): NoteCard {
+  return {
+    id: r.id as string,
+    title: (r.title as string) ?? "",
+    body: (r.body as string) ?? "",
+    reminderAt: (r.reminder_at as string) ?? null,
+    calendarDay: (r.calendar_day as string) ?? null,
+    updatedAt: (r.updated_at as string) ?? "",
+  };
+}
+
+// Kullanıcının tüm notları, en son düzenlenen önce
+export async function loadNoteCards(): Promise<NoteCard[]> {
+  const { data, error } = await supabase
+    .from("note_cards")
+    .select("*")
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map(toNoteCard);
+}
+
+// Not ekle (id yoksa) ya da güncelle
+export async function saveNoteCard(
+  userId: string,
+  note: {
+    id: string;
+    title: string;
+    body: string;
+    reminderAt: string | null;
+    calendarDay: string | null;
+  }
+): Promise<NoteCard> {
+  const { data, error } = await supabase
+    .from("note_cards")
+    .upsert({
+      id: note.id,
+      user_id: userId,
+      title: note.title,
+      body: note.body,
+      reminder_at: note.reminderAt,
+      calendar_day: note.calendarDay,
+      updated_at: new Date().toISOString(),
+    })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return toNoteCard(data as Record<string, unknown>);
+}
+
+export async function deleteNoteCard(id: string): Promise<void> {
+  const { error } = await supabase.from("note_cards").delete().eq("id", id);
   if (error) throw error;
 }

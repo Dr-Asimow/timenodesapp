@@ -52,6 +52,10 @@ import {
   loadYearTopicStats,
   loadHabitTotalsForWeek,
   loadMyFriendCode,
+  loadCoinWallet,
+  addPendingCoins,
+  harvestCoins,
+  type CoinWallet,
   loadHabitsHealth,
   updateHabitHealthSnooze,
   type YearStats,
@@ -68,6 +72,7 @@ import {
 } from "./timer";
 import { playAlarm, playChime } from "./alarm";
 import { Login } from "./components/Login";
+import { CoinHud } from "./components/CoinHud";
 import { WeekGrid } from "./components/WeekGrid";
 import { Brand, LoadingScreen } from "./components/Brand";
 import { type View, initials } from "./components/Home";
@@ -82,11 +87,11 @@ import { ShopPage } from "./components/ShopPage";
 import { ActivationPage } from "./components/ActivationPage";
 import { NotePage } from "./components/note/NotePage";
 import { HabitDetailPage } from "./components/HabitDetailPage";
-import { HabitsPage } from "./components/HabitsPage";
+import { NotesPage } from "./components/NotesPage";
 import { MusicFloating } from "./components/AmbientPlayer";
 import { useMusicPlaylists } from "./useMusicPlaylists";
 import Dock from "./components/Dock";
-import { IconCoin, IconWarning, IconBell, IconPlan } from "./components/Icons";
+import { IconWarning, IconBell, IconPlan } from "./components/Icons";
 import type { DockItemData } from "./components/Dock";
 import {
   playAmbient,
@@ -270,6 +275,7 @@ export function App() {
   const [overdueTodos, setOverdueTodos] = useState<TodoItem[]>([]);
   // Kullanıcının benzersiz UID'i (arkadaş kodu) — profiles'tan
   const [friendCode, setFriendCode] = useState<string | null>(null);
+  const [wallet, setWallet] = useState<CoinWallet>({ coins: 0, pending: 0 });
   // Günlük (Not Defteri, tam ekran) — açık gün + etiket
   const [noteTarget, setNoteTarget] = useState<{
     day: string;
@@ -485,6 +491,20 @@ export function App() {
     };
   }, [userId]);
 
+  // Time coin cüzdanını yükle (bakiye + bekleyen)
+  useEffect(() => {
+    if (!userId) return;
+    let cancel = false;
+    loadCoinWallet()
+      .then((w) => {
+        if (!cancel) setWallet(w);
+      })
+      .catch(() => {});
+    return () => {
+      cancel = true;
+    };
+  }, [userId]);
+
   // Sayaçları (cihaz-yerel) değiştikçe localStorage'a yaz
   useEffect(() => {
     if (userId) saveTimers(userId, timers);
@@ -641,6 +661,14 @@ export function App() {
           firedIdsRef.current.add(r.id);
           setFiredReminder(r);
           playAlarm();
+          // Sekme arka plandaysa da görünsün: izin verildiyse tarayıcı bildirimi
+          if ("Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification("⏰ " + r.title, { body: r.description ?? "" });
+            } catch {
+              /* bazı tarayıcılar sayfa içinden bildirimi engeller */
+            }
+          }
           break;
         }
       }
@@ -1041,6 +1069,14 @@ export function App() {
     // İleri tarihe süre yazma (commitToWeek ile aynı gerekçe).
     if (dayISO > toISODate(new Date())) return;
     addTopicMinutes(userId, habitId, dayISO, topicId ?? null, mins).catch(() => {});
+    earnCoins(mins);
+  };
+
+  // Sayaçla kazanılan odak dakikası = bekleyen coin (sunucu 500 ile sınırlar).
+  // Elle girilen süre (CellPopover) coin kazandırmaz.
+  const earnCoins = (mins: number) => {
+    if (mins <= 0) return;
+    addPendingCoins(mins).then(setWallet).catch(() => {});
   };
 
   // Günü/haftası geçmiş DURAKLATILMIŞ sayaçları "tamamla" denmiş gibi hedef
@@ -1077,6 +1113,7 @@ export function App() {
             t.topicId ?? null,
             mins
           ).catch(() => {});
+          earnCoins(mins);
         }
       } else {
         const arr = otherWeeks.get(t.weekStart) ?? [];
@@ -1103,6 +1140,7 @@ export function App() {
                 t.topicId ?? null,
                 mins
               ).catch(() => {});
+              earnCoins(mins);
             }
             // Mola: entries (persist ile)
             if (brkMins > 0) {
@@ -1181,7 +1219,7 @@ export function App() {
     (a, h) => a + (week.minutes[h.id] ?? []).reduce((s, m) => s + m, 0),
     0
   );
-  const coins = weekTotalMin; // placeholder: 1 dk = 1 time coin (gamify sonra)
+  const coins = wallet.coins;
   // Gerçek e-posta artık auth kimliği (giriş e-postası)
   const contactEmail = session.user.email ?? "";
   const displayName =
@@ -1495,15 +1533,10 @@ export function App() {
             topicsByHabit={yearTopics}
           />
         ) : view === "notes" ? (
-          <HabitsPage
-            habits={week.habits}
-            health={healthMap}
-            archivedHabits={archivedHabits}
-            onOpenHabit={(habitId, name) =>
-              setHabitPageTarget({ habitId, name })
-            }
-            onAddHabit={addHabitByName}
-            onRestoreHabit={handleRestoreHabit}
+          <NotesPage
+            userId={userId ?? ""}
+            onAddReminder={addReminderItem}
+            onTodosChanged={calTodosChanged}
           />
         ) : view === "friends" ? (
           <FriendsPage friendCode={friendCode} />
@@ -1555,10 +1588,14 @@ export function App() {
 
       {/* ── Sol kenar navigasyon (Dock) ──────────────────────── */}
       <nav className="side-nav">
-        <div className="snav-coin" title="Time coin">
-          <span className="coin-ic"><IconCoin size={14} /></span>
-          <span className="coin-val">{coins}</span>
-        </div>
+        <CoinHud
+          coins={coins}
+          pending={wallet.pending}
+          timers={timers}
+          onHarvest={() => {
+            harvestCoins().then(setWallet).catch(() => {});
+          }}
+        />
 
         <Dock
           items={[
