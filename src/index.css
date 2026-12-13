@@ -1508,6 +1508,7 @@ body {
 .cmp-diff { color: var(--muted); }
 .cmp-diff.up { color: #3fb950; }
 .cmp-diff.down { color: var(--danger); }
+.cmp-diff.mild { color: #e3b341; }
 .cmp-total {
   border-top: 1px solid var(--border);
   padding-top: 8px;

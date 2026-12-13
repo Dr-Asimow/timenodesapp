@@ -91,7 +91,7 @@ import { NotesPage } from "./components/NotesPage";
 import { MusicFloating } from "./components/AmbientPlayer";
 import { useMusicPlaylists } from "./useMusicPlaylists";
 import Dock from "./components/Dock";
-import { IconWarning, IconBell, IconPlan } from "./components/Icons";
+import { IconWarning, IconBell } from "./components/Icons";
 import type { DockItemData } from "./components/Dock";
 import {
   playAmbient,
@@ -1609,7 +1609,6 @@ export function App() {
               className: "dock-profile",
             },
             { icon: <WeekIcon />, label: "Dashboard", onClick: () => navigate("week"), active: view === "week" },
-            { icon: <IconPlan size={18} />, label: "Günlük plan", onClick: openDailyPlan, active: planOpen },
             { icon: <NotesIcon />, label: "Notlar", onClick: () => navigate("notes"), active: view === "notes" },
             { icon: <WeeksIcon />, label: "Takvim", onClick: () => navigate("weeks"), active: view === "weeks" },
             { icon: <StatsIcon />, label: "İstatistikler", onClick: () => navigate("stats"), active: view === "stats" },

@@ -531,8 +531,10 @@ function diffText(d: number): string {
   return `${d > 0 ? "+" : "−"}${formatMinutes(Math.abs(d))}`;
 }
 
+// Azalış 2 saati geçmiyorsa sarı (hafif), geçiyorsa kırmızı
 function diffClass(d: number): string {
-  return `cmp-val cmp-diff${d > 0 ? " up" : d < 0 ? " down" : ""}`;
+  const tone = d > 0 ? " up" : d < -120 ? " down" : d < 0 ? " mild" : "";
+  return `cmp-val cmp-diff${tone}`;
 }
 
 function PeriodCompare({ series, year }: { series: HabitSeries[]; year: number }) {
@@ -619,7 +621,12 @@ function PeriodCompare({ series, year }: { series: HabitSeries[]; year: number }
                   </span>
                   <span className="cmp-val">{r.a > 0 ? formatMinutes(r.a) : "—"}</span>
                   <span className="cmp-val">{r.b > 0 ? formatMinutes(r.b) : "—"}</span>
-                  <span className={diffClass(r.b - r.a)}>{diffText(r.b - r.a)}</span>
+                  {/* Bir tarafta kayıt yoksa fark boş (—) kalır */}
+                  {r.a > 0 && r.b > 0 ? (
+                    <span className={diffClass(r.b - r.a)}>{diffText(r.b - r.a)}</span>
+                  ) : (
+                    <span className="cmp-val cmp-diff">—</span>
+                  )}
                 </div>
               ))}
               <div className="cmp-row cmp-total">
