@@ -1462,6 +1462,59 @@ body {
   flex: none;
 }
 
+/* Etkinlik ölçümü: dönem özeti */
+.period-summary {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.period-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.period-summary-head strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.habit-bar-row.period-zero { opacity: 0.5; }
+
+/* Hafta / Ay karşılaştırma */
+.cmp-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.cmp-picker { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+.cmp-picker select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.cmp-table { display: flex; flex-direction: column; gap: 6px; }
+.cmp-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.4fr) 1fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.cmp-row > span:not(:first-child) { text-align: right; }
+.cmp-val { font-variant-numeric: tabular-nums; }
+.cmp-diff { color: var(--muted); }
+.cmp-diff.up { color: #3fb950; }
+.cmp-diff.down { color: var(--danger); }
+.cmp-total {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
 /* Alışkanlık dağılımı barları */
 .habit-bars {
   display: flex;

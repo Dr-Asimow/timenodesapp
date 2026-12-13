@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatMinutes } from "../heat";
-import { mondayOf, addDays, toISODate } from "../storage";
+import { mondayOf, addDays, toISODate, weeksOfYear } from "../storage";
 import type { HabitSeries, YearStats } from "../db";
 import type { TopicSeries } from "../types";
 
@@ -218,7 +218,7 @@ export function Stats({
 
       <section className="stats-section">
         <div className="stats-title-row">
-          <h3 className="stats-title">Etkinlik trendi</h3>
+          <h3 className="stats-title">Etkinlik ölçümü</h3>
           <div className="mode-toggle stats-mode">
             <button
               className={mode === "weekly" ? "on" : ""}
@@ -245,6 +245,10 @@ export function Stats({
             onOffset={setOffset}
           />
         )}
+      </section>
+
+      <section className="stats-section">
+        <PeriodCompare series={stats.habitSeries} year={year} />
       </section>
     </div>
   );
@@ -440,15 +444,195 @@ function TrendChart({
         ) : null}
       </div>
 
-      <div className="chart-legend">
-        {series.map((h, i) => (
-          <span className="legend-item" key={h.id}>
-            <span className="legend-dot" style={{ background: colorOf(h, i) }} />
-            {h.name}
-          </span>
+      {/* Dönem özeti: etkinlik başına toplam + genel toplam (renk açıklaması da budur) */}
+      <PeriodSummary series={series} dayISOs={dayISOs} />
+    </div>
+  );
+}
+
+// Seçili günlerde bir etkinliğin toplam dakikası
+function sumISOs(h: HabitSeries, isos: string[]): number {
+  return isos.reduce((acc, iso) => acc + (h.daily[iso] ?? 0), 0);
+}
+
+function PeriodSummary({ series, dayISOs }: { series: HabitSeries[]; dayISOs: string[] }) {
+  const totals = series.map((h, i) => ({
+    id: h.id,
+    name: h.name,
+    color: colorOf(h, i),
+    min: sumISOs(h, dayISOs),
+  }));
+  const grand = totals.reduce((a, t) => a + t.min, 0);
+  const maxTot = Math.max(1, ...totals.map((t) => t.min));
+  return (
+    <div className="period-summary">
+      <div className="period-summary-head">
+        <span className="muted small">Bu dönemde toplam</span>
+        <strong>{grand > 0 ? formatMinutes(grand) : "—"}</strong>
+      </div>
+      <div className="habit-bars">
+        {totals.map((t) => (
+          <div className={`habit-bar-row${t.min === 0 ? " period-zero" : ""}`} key={t.id}>
+            <span className="habit-bar-name">
+              <span className="habit-dot" style={{ background: t.color }} />
+              <span className="habit-bar-name-text">{t.name}</span>
+            </span>
+            <div className="habit-bar-track">
+              {t.min > 0 ? (
+                <div
+                  className="habit-bar-fill"
+                  style={{ width: `${(t.min / maxTot) * 100}%`, background: t.color }}
+                />
+              ) : null}
+            </div>
+            <span className="habit-bar-val">{t.min > 0 ? formatMinutes(t.min) : "—"}</span>
+          </div>
         ))}
       </div>
     </div>
+  );
+}
+
+// --- Hafta / Ay karşılaştırma ---
+
+type PeriodOption = { key: string; label: string; days: string[] };
+
+// Yılın (bugüne kadarki) haftaları ya da ayları, seçim listesi için
+function periodOptions(year: number, mode: TrendMode): PeriodOption[] {
+  const today = toISODate(new Date());
+  if (mode === "weekly") {
+    return weeksOfYear(year)
+      .filter((w) => w.startISO <= today)
+      .map((w) => {
+        const days = Array.from({ length: 7 }, (_, i) => toISODate(addDays(w.startISO, i)));
+        const a = new Date(days[0] + "T00:00:00");
+        const b = new Date(days[6] + "T00:00:00");
+        const range =
+          a.getMonth() === b.getMonth()
+            ? `${a.getDate()} – ${b.getDate()} ${MONTHS_TR[a.getMonth()]}`
+            : `${a.getDate()} ${MONTHS_TR[a.getMonth()]} – ${b.getDate()} ${MONTHS_TR[b.getMonth()]}`;
+        return { key: w.startISO, label: `${w.weekNumber}. hafta · ${range}`, days };
+      });
+  }
+  const opts: PeriodOption[] = [];
+  for (let m = 0; m < 12; m++) {
+    const first = toISODate(new Date(year, m, 1));
+    if (first > today) break;
+    const n = new Date(year, m + 1, 0).getDate();
+    const days = Array.from({ length: n }, (_, i) => toISODate(new Date(year, m, i + 1)));
+    opts.push({ key: String(m), label: `${MONTHS_TR[m]} ${year}`, days });
+  }
+  return opts;
+}
+
+// Fark metni: +/− işaretli süre
+function diffText(d: number): string {
+  if (d === 0) return "—";
+  return `${d > 0 ? "+" : "−"}${formatMinutes(Math.abs(d))}`;
+}
+
+function diffClass(d: number): string {
+  return `cmp-val cmp-diff${d > 0 ? " up" : d < 0 ? " down" : ""}`;
+}
+
+function PeriodCompare({ series, year }: { series: HabitSeries[]; year: number }) {
+  const [mode, setMode] = useState<TrendMode>("weekly");
+  const [keyA, setKeyA] = useState<string | null>(null);
+  const [keyB, setKeyB] = useState<string | null>(null);
+
+  const options = periodOptions(year, mode);
+  // Varsayılan: 1. = bir önceki dönem, 2. = son dönem
+  const optA = options.find((o) => o.key === keyA) ?? options[options.length - 2] ?? options[0];
+  const optB = options.find((o) => o.key === keyB) ?? options[options.length - 1];
+
+  function switchMode(m: TrendMode) {
+    setMode(m);
+    setKeyA(null);
+    setKeyB(null);
+  }
+
+  const rows =
+    optA && optB
+      ? series
+          .map((h, i) => ({
+            id: h.id,
+            name: h.name,
+            color: colorOf(h, i),
+            a: sumISOs(h, optA.days),
+            b: sumISOs(h, optB.days),
+          }))
+          .filter((r) => r.a > 0 || r.b > 0)
+      : [];
+  const totalA = rows.reduce((s, r) => s + r.a, 0);
+  const totalB = rows.reduce((s, r) => s + r.b, 0);
+  const unit = mode === "weekly" ? "hafta" : "ay";
+
+  return (
+    <>
+      <div className="stats-title-row">
+        <h3 className="stats-title">Hafta / Ay karşılaştırma</h3>
+        <div className="mode-toggle stats-mode">
+          <button className={mode === "weekly" ? "on" : ""} onClick={() => switchMode("weekly")}>
+            Haftalık
+          </button>
+          <button className={mode === "monthly" ? "on" : ""} onClick={() => switchMode("monthly")}>
+            Aylık
+          </button>
+        </div>
+      </div>
+
+      {!optA || !optB ? (
+        <p className="muted small">Karşılaştırılacak {unit} yok.</p>
+      ) : (
+        <>
+          <div className="cmp-pickers">
+            {[
+              { label: `1. ${unit}`, opt: optA, set: setKeyA },
+              { label: `2. ${unit}`, opt: optB, set: setKeyB },
+            ].map((p) => (
+              <label className="cmp-picker" key={p.label}>
+                <span className="muted small">{p.label}</span>
+                <select value={p.opt.key} onChange={(e) => p.set(e.target.value)}>
+                  {options.map((o) => (
+                    <option key={o.key} value={o.key}>{o.label}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+
+          {rows.length === 0 ? (
+            <p className="muted small">Bu iki dönemde kayıt yok.</p>
+          ) : (
+            <div className="cmp-table">
+              <div className="cmp-row cmp-head muted small">
+                <span>Etkinlik</span>
+                <span>1. {unit}</span>
+                <span>2. {unit}</span>
+                <span>Fark</span>
+              </div>
+              {rows.map((r) => (
+                <div className="cmp-row" key={r.id}>
+                  <span className="habit-bar-name">
+                    <span className="habit-dot" style={{ background: r.color }} />
+                    <span className="habit-bar-name-text">{r.name}</span>
+                  </span>
+                  <span className="cmp-val">{r.a > 0 ? formatMinutes(r.a) : "—"}</span>
+                  <span className="cmp-val">{r.b > 0 ? formatMinutes(r.b) : "—"}</span>
+                  <span className={diffClass(r.b - r.a)}>{diffText(r.b - r.a)}</span>
+                </div>
+              ))}
+              <div className="cmp-row cmp-total">
+                <span>Genel toplam</span>
+                <span className="cmp-val">{formatMinutes(totalA)}</span>
+                <span className="cmp-val">{formatMinutes(totalB)}</span>
+                <span className={diffClass(totalB - totalA)}>{diffText(totalB - totalA)}</span>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
