@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ActivationEntry } from "../types";
+import type { ActivationEntry, ActivationSleep } from "../types";
 import {
   deleteActivationEntry,
   loadActivationEntries,
+  loadActivationSleep,
   saveActivationEntry,
+  saveActivationSleep,
 } from "../db";
 import { addDays, isoWeekNumber, mondayOf, newId, toISODate } from "../storage";
 
@@ -56,6 +58,7 @@ export function ActivationPage({
 }) {
   const [monday, setMonday] = useState(() => toISODate(mondayOf(new Date())));
   const [entries, setEntries] = useState<ActivationEntry[]>([]);
+  const [sleeps, setSleeps] = useState<Record<string, ActivationSleep>>({});
   const [target, setTarget] = useState<Target | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -68,6 +71,10 @@ export function ActivationPage({
     setEntries([]); // önceki haftanın kartları yeni haftaya taşmasın
     loadActivationEntries(dayISOs[0], dayISOs[6])
       .then((list) => alive && setEntries(list))
+      .catch((e) => alive && setErr(String(e?.message ?? e)));
+    setSleeps({});
+    loadActivationSleep(dayISOs[0], dayISOs[6])
+      .then((list) => alive && setSleeps(Object.fromEntries(list.map((s) => [s.day, s]))))
       .catch((e) => alive && setErr(String(e?.message ?? e)));
     return () => {
       alive = false;
@@ -90,6 +97,19 @@ export function ActivationPage({
       await saveActivationEntry(userId, e);
     } catch (ex) {
       setErr("Kayıt kaydedilemedi: " + String((ex as Error)?.message ?? ex));
+    }
+  }
+
+  // Kalkış/yatış saati değişince kaydet (boş = silinmiş sayılır)
+  async function handleSleep(day: string, field: "wake" | "sleep", v: string) {
+    const cur = sleeps[day] ?? { day, wake: "", sleep: "" };
+    if (cur[field] === v || (v !== "" && !isValidTime(v))) return;
+    const next = { ...cur, [field]: v };
+    setSleeps((m) => ({ ...m, [day]: next }));
+    try {
+      await saveActivationSleep(userId, next);
+    } catch (ex) {
+      setErr("Saat kaydedilemedi: " + String((ex as Error)?.message ?? ex));
     }
   }
 
@@ -195,6 +215,26 @@ export function ActivationPage({
                       {d.getDate()} {MONTHS_TR[d.getMonth()]}
                     </span>
                   </button>
+                </th>
+              ))}
+            </tr>
+            <tr className="act-sleep-row">
+              {dayISOs.map((iso) => (
+                <th key={iso} className={iso === todayISO ? "today" : ""}>
+                  <div className="act-sleep">
+                    <SleepTime
+                      icon="☀"
+                      label="Kalkış saati"
+                      value={sleeps[iso]?.wake ?? ""}
+                      onCommit={(v) => handleSleep(iso, "wake", v)}
+                    />
+                    <SleepTime
+                      icon="☾"
+                      label="Yatış saati"
+                      value={sleeps[iso]?.sleep ?? ""}
+                      onCommit={(v) => handleSleep(iso, "sleep", v)}
+                    />
+                  </div>
                 </th>
               ))}
             </tr>
@@ -368,14 +408,47 @@ function normalizeTime(v: string): string {
   return isValidTime(out) ? out : v;
 }
 
+// Çizelge başlığındaki kalkış/yatış alanı: yazarken yerel tutulur,
+// odak çıkınca (veya Enter) geçerliyse kaydedilir.
+function SleepTime({
+  icon,
+  label,
+  value,
+  onCommit,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  onCommit: (v: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <label className="act-sleep-field" title={label}>
+      <span className="act-sleep-icon" aria-hidden>{icon}</span>
+      <TimeInput
+        value={text}
+        onChange={setText}
+        label={label}
+        onCommit={(v) => {
+          if (v === "" || isValidTime(v)) onCommit(v);
+          else setText(value); // geçersizse eskiye dön
+        }}
+      />
+    </label>
+  );
+}
+
 function TimeInput({
   value,
   onChange,
   label,
+  onCommit,
 }: {
   value: string;
   onChange: (v: string) => void;
   label: string;
+  onCommit?: (v: string) => void; // odak çıkınca tamamlanmış değer
 }) {
   const invalid = value !== "" && value.length >= 5 && !isValidTime(value);
   return (
@@ -391,7 +464,12 @@ function TimeInput({
         const raw = e.target.value;
         onChange(raw.length < value.length && value.endsWith(":") ? raw.replace(/:$/, "") : formatTyping(raw));
       }}
-      onBlur={() => onChange(normalizeTime(value))}
+      onBlur={() => {
+        const v = normalizeTime(value);
+        onChange(v);
+        onCommit?.(v);
+      }}
+      onKeyDown={onCommit ? (e) => e.key === "Enter" && e.currentTarget.blur() : undefined}
       aria-label={label}
     />
   );

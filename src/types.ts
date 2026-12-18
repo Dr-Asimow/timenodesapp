@@ -180,3 +180,10 @@ export type ActivationEntry = {
   achievement: number; // Başarı 0–10 (sonra)
   note: string; // Aktivite notu (boş olabilir)
 };
+
+// Aktivasyon çizelgesi: günün kalkış/yatış saati (activation_sleep tablosu)
+export type ActivationSleep = {
+  day: string; // ISO tarih (YYYY-MM-DD)
+  wake: string; // "HH:MM" veya ""
+  sleep: string; // "HH:MM" veya ""
+};

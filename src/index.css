@@ -8404,6 +8404,12 @@ body {
   cursor: pointer;
 }
 .act-day-btn:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+/* Kalkış (sol) / yatış (sağ) saati satırı */
+.act-sleep-row th { font-weight: 400; color: var(--text); }
+.act-sleep { display: flex; gap: 4px; padding: 5px 4px; }
+.act-sleep-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; }
+.act-sleep-icon { font-size: 12px; opacity: 0.6; flex: none; }
+.act-sleep .act-time-input { width: 100%; min-width: 0; flex: 1; padding: 3px 2px; font-size: 12px; }
 .act-note { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .act-note-title { font-size: 14px; font-weight: 600; }
 .act-note-input { resize: vertical; min-height: 64px; }

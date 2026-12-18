@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { ActivationEntry, DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
+import type { ActivationEntry, ActivationSleep, DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
 import {
   isoWeekNumber,
   toISODate,
@@ -1561,6 +1561,38 @@ export async function saveActivationEntry(
 
 export async function deleteActivationEntry(id: string): Promise<void> {
   const { error } = await supabase.from("activation_entries").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// Kalkış/yatış saatleri (activation_sleep) — tarih aralığı (dahil)
+export async function loadActivationSleep(
+  fromISO: string,
+  toISO: string
+): Promise<ActivationSleep[]> {
+  const { data, error } = await supabase
+    .from("activation_sleep")
+    .select("day,wake_time,sleep_time")
+    .gte("day", fromISO)
+    .lte("day", toISO);
+  if (error) throw error;
+  return ((data as { day: string; wake_time: string; sleep_time: string }[]) ?? []).map((r) => ({
+    day: r.day,
+    wake: r.wake_time,
+    sleep: r.sleep_time,
+  }));
+}
+
+export async function saveActivationSleep(userId: string, s: ActivationSleep): Promise<void> {
+  const { error } = await supabase.from("activation_sleep").upsert(
+    {
+      user_id: userId,
+      day: s.day,
+      wake_time: s.wake,
+      sleep_time: s.sleep,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,day" }
+  );
   if (error) throw error;
 }
 
