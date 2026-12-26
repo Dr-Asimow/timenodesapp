@@ -43,6 +43,8 @@ import {
   addDays,
   loadTimers,
   saveTimers,
+  loadFiredReminders,
+  saveFiredReminders,
   weeksOfYear,
   newId,
 } from "./storage";
@@ -655,10 +657,17 @@ export function App() {
     if (!userId) return;
     const check = () => {
       const now = Date.now();
+      // Her hatırlatıcı bu cihazda bir kez çalar (yeniden açılışta tekrarlanmaz)
+      for (const id of loadFiredReminders(userId)) firedIdsRef.current.add(id);
       for (const r of reminders) {
         if (firedIdsRef.current.has(r.id)) continue;
         if (new Date(r.target_at).getTime() <= now) {
           firedIdsRef.current.add(r.id);
+          // Silinmiş hatırlatıcıların id'leri burada ayıklanır, liste şişmez
+          saveFiredReminders(
+            userId,
+            reminders.filter((x) => firedIdsRef.current.has(x.id)).map((x) => x.id)
+          );
           setFiredReminder(r);
           playAlarm();
           // Sekme arka plandaysa da görünsün: izin verildiyse tarayıcı bildirimi
@@ -1311,6 +1320,14 @@ export function App() {
       setErr("Hatırlatıcı eklenemedi: " + msg);
     }
   };
+  // Hatırlatıcıyı sil / tamamla (sağ panel + takvim + alarm popup'ı ortak)
+  const deleteReminderItem = (id: string) => {
+    setReminders((cur) => cur.filter((r) => r.id !== id));
+    deleteReminder(id).catch((e) => {
+      console.error("Hatırlatıcı silinemedi:", e);
+      setErr("Hatırlatıcı silinemedi, sayfayı yenileyip tekrar dene.");
+    });
+  };
   // Günlük planı elle aç (kayıtlı toplar kaldığı yerden gelir)
   const openDailyPlan = () => {
     loadDailyPlan(todayISO)
@@ -1487,10 +1504,7 @@ export function App() {
                     deleteGoal(id).catch(() => {});
                   }}
                   onAddReminder={addReminderItem}
-                  onDeleteReminder={async (id) => {
-                    setReminders((cur) => cur.filter((r) => r.id !== id));
-                    deleteReminder(id).catch(() => {});
-                  }}
+                  onDeleteReminder={deleteReminderItem}
                   onAddTodo={addTodoItem}
                   onToggleTodo={toggleTodo}
                   onDeleteItem={deleteItem}
@@ -1521,6 +1535,7 @@ export function App() {
             onOpenWeek={openWeek}
             onOpenDayNote={(day, label) => setNoteTarget({ day, label })}
             onAddReminder={addReminderItem}
+            onDeleteReminder={deleteReminderItem}
             onSaveDayNote={saveCalDayNote}
             onTodosChanged={calTodosChanged}
           />
@@ -1693,9 +1708,15 @@ export function App() {
             ) : null}
             <button
               className="primary-btn"
-              onClick={() => setFiredReminder(null)}
+              onClick={() => {
+                deleteReminderItem(firedReminder.id);
+                setFiredReminder(null);
+              }}
             >
-              Tamam
+              Tamamlandı
+            </button>
+            <button className="ghost-btn" onClick={() => setFiredReminder(null)}>
+              Panelde kalsın
             </button>
           </div>
         </div>

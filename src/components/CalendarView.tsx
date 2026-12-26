@@ -36,12 +36,14 @@ export function CalendarView({
   userId,
   reminders,
   onAddReminder,
+  onDeleteReminder,
   onSaveDayNote,
   onTodosChanged,
 }: {
   userId: string;
   reminders: Reminder[];
   onAddReminder: (title: string, targetAt: string, description?: string) => void;
+  onDeleteReminder: (id: string) => void;
   onSaveDayNote: (dayISO: string, note: string) => void;
   // Bir günün to-do'ları değişti (dashboard senkronu için App'e haber ver)
   onTodosChanged: (dayISO: string) => void;
@@ -216,6 +218,7 @@ export function CalendarView({
           userId={userId}
           reminders={remsByDay[popupDay] ?? []}
           onAddReminder={onAddReminder}
+          onDeleteReminder={onDeleteReminder}
           onSaveDayNote={onSaveDayNote}
           onMutated={(day) => { setRefresh((v) => v + 1); onTodosChanged(day); }}
           onClose={() => setPopupDay(null)}
@@ -287,6 +290,7 @@ function CalDayPopup({
   userId,
   reminders,
   onAddReminder,
+  onDeleteReminder,
   onSaveDayNote,
   onMutated,
   onClose,
@@ -296,6 +300,7 @@ function CalDayPopup({
   userId: string;
   reminders: Reminder[];
   onAddReminder: (title: string, targetAt: string, description?: string) => void;
+  onDeleteReminder: (id: string) => void;
   onSaveDayNote: (dayISO: string, note: string) => void;
   onMutated: (dayISO: string) => void;
   onClose: () => void;
@@ -402,11 +407,24 @@ function CalDayPopup({
         {/* Hatırlatıcılar */}
         {reminders.length > 0 ? (
           <ul className="day-popup-list cal-popup-list">
-            {reminders.map((r) => (
-              <li className="day-popup-item" key={r.id}>
-                <IconBell size={13} /> {fmtTime(r.target_at)} · {r.title}
-              </li>
-            ))}
+            {reminders.map((r) => {
+              const expired = new Date(r.target_at).getTime() <= Date.now();
+              return (
+                <li className="day-popup-item" key={r.id}>
+                  <IconBell size={13} />
+                  <span className="cal-popup-item-text">
+                    {fmtTime(r.target_at)} · {r.title}
+                  </span>
+                  <button
+                    className="rtab-del-btn"
+                    title={expired ? "Tamamlandı" : "Sil"}
+                    onClick={() => onDeleteReminder(r.id)}
+                  >
+                    {expired ? <IconCheck size={13} /> : "×"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : null}
 

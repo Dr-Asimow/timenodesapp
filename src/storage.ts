@@ -83,6 +83,27 @@ export function saveTimers(userId: string, timers: ActiveTimer[]): void {
   localStorage.setItem(timersKey(userId), JSON.stringify(timers));
 }
 
+// Alarmı çalmış hatırlatıcıların id'leri (cihaza özel): sayfa her açıldığında
+// geçmiş hatırlatıcı yeniden çalmasın diye saklanır.
+const firedRemindersKey = (userId: string) => `timenodes.firedReminders.${userId}`;
+
+export function loadFiredReminders(userId: string): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(firedRemindersKey(userId)) ?? "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFiredReminders(userId: string, ids: string[]): void {
+  try {
+    localStorage.setItem(firedRemindersKey(userId), JSON.stringify(ids));
+  } catch {
+    /* depolama kapalı/dolu olabilir */
+  }
+}
+
 function normalizeTimer(
   t: ActiveTimer & {
     accumulatedMs?: number;

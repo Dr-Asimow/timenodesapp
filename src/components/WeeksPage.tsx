@@ -54,6 +54,7 @@ export function WeeksPage({
   onOpenWeek,
   onOpenDayNote,
   onAddReminder,
+  onDeleteReminder,
   onSaveDayNote,
   onTodosChanged,
 }: {
@@ -67,6 +68,7 @@ export function WeeksPage({
   onOpenWeek: (startISO: string) => void;
   onOpenDayNote: (dayISO: string, label: string) => void;
   onAddReminder: (title: string, targetAt: string, description?: string) => void;
+  onDeleteReminder: (id: string) => void;
   onSaveDayNote: (dayISO: string, note: string) => void;
   onTodosChanged: (dayISO: string) => void;
 }) {
@@ -116,6 +118,7 @@ export function WeeksPage({
         userId={userId}
         reminders={reminders}
         onAddReminder={onAddReminder}
+        onDeleteReminder={onDeleteReminder}
         onSaveDayNote={onSaveDayNote}
         onTodosChanged={onTodosChanged}
       />

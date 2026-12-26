@@ -158,18 +158,18 @@ function ReminderTab({
     return () => clearInterval(id);
   }, []);
 
-  // Panelde yalnız bugünün (yerel saatle 00.00–23.59) hatırlatıcıları görünür;
-  // dakikalık tik sayesinde gece yarısı geçince liste kendiliğinden yenilenir
+  // Panelde bugünün ve tamamlanmamış geçmiş günlerin hatırlatıcıları görünür;
+  // ileri tarihliler günü gelene kadar gizlidir. Dakikalık tik sayesinde gece yarısı geçince liste kendiliğinden yenilenir
   const todayISO = toISODate(new Date());
-  const todays = reminders.filter((r) => toISODate(new Date(r.target_at)) === todayISO);
+  const visible = reminders.filter((r) => toISODate(new Date(r.target_at)) <= todayISO);
 
   return (
     <div className="rtab-inner">
-      {todays.length === 0 ? (
+      {visible.length === 0 ? (
         <p className="rtab-empty muted small">Bugün için hatırlatıcı yok.</p>
       ) : (
         <ul className="rtab-list">
-          {todays.map((r) => {
+          {visible.map((r) => {
             const { label, expired } = fmtCountdown(r.target_at);
             return (
               <li key={r.id} className={`rtab-item reminder-item${expired ? " expired" : ""}`}>
@@ -182,7 +182,13 @@ function ReminderTab({
                     {expired ? "⏰ " : "⏳ "}{label}
                   </span>
                 </div>
-                <button className="rtab-del-btn" onClick={() => onDelete(r.id)}>×</button>
+                <button
+                  className="rtab-del-btn"
+                  title={expired ? "Tamamlandı" : "Sil"}
+                  onClick={() => onDelete(r.id)}
+                >
+                  {expired ? <IconCheck size={14} /> : "×"}
+                </button>
               </li>
             );
           })}
