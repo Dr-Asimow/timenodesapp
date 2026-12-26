@@ -155,8 +155,10 @@ const HABIT_COLORS = [
 export function HabitColorPicker({
   color,
   onChange,
+  title = "Etkinlik rengi",
 }: {
   color: string | null;
+  title?: string;
   onChange: (v: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -165,7 +167,7 @@ export function HabitColorPicker({
       <button
         type="button"
         className="habit-color-btn"
-        title="Etkinlik rengi"
+        title={title}
         onMouseDown={(e) => {
           e.preventDefault();
           setOpen((o) => !o);

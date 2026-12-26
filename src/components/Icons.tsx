@@ -19,6 +19,14 @@ export function IconBell({ size = 16 }: { size?: number }) {
   );
 }
 
+export function IconFolder({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...S} width={size} height={size}>
+      <path d="M2 12V4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.5 1.8h4.7A1.5 1.5 0 0 1 14 6.3V12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" />
+    </svg>
+  );
+}
+
 export function IconCalendar({ size = 16 }: { size?: number }) {
   return (
     <svg {...S} width={size} height={size}>

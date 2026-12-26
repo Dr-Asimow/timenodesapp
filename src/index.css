@@ -6889,11 +6889,16 @@ tr.drag-over th {
   align-items: flex-start;
   gap: 9px;
 }
+/* Kutu, metnin ilk satırının yüksekliğinde ortalanır */
 .note-content ul[data-type="taskList"] li > label {
   flex: 0 0 auto;
-  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  height: 1.65em;
   user-select: none;
 }
+.note-content ul[data-type="taskList"] li p { margin: 0; }
+.note-content ul[data-type="taskList"] li + li { margin-top: 6px; }
 .note-content ul[data-type="taskList"] li > div {
   flex: 1 1 auto;
   min-width: 0;
@@ -6903,6 +6908,7 @@ tr.drag-over th {
   appearance: none;
   width: 18px;
   height: 18px;
+  margin: 0;
   border-radius: 5px;
   border: 1.5px solid var(--border);
   background: var(--panel-2);
@@ -8510,6 +8516,63 @@ body {
   border-color: var(--accent);
   transform: translateY(-1px);
 }
+/* Sürükleme: kenarda çizgi = sıraya koy, çerçeve = içine bırak */
+.ncard.dragging { opacity: 0.4; }
+.ncard.drop-before { box-shadow: -5px 0 0 -1px var(--accent); }
+.ncard.drop-after { box-shadow: 5px 0 0 -1px var(--accent); }
+.ncard.drop-into {
+  position: relative;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.ncard-into {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--panel) 85%, var(--accent));
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+}
+/* Klasör kartı ve klasör sayfası (--fc = klasör rengi) */
+.ncard-folder {
+  background: color-mix(in srgb, var(--fc) 14%, var(--panel));
+  border-color: color-mix(in srgb, var(--fc) 40%, var(--border));
+}
+.ncard-folder .ncard-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+.ncard-folder .ncard-title svg { flex: none; color: var(--fc); }
+.nfolder-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--fc);
+}
+.nfolder-back.drop { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+.nfolder-name {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  outline: none;
+}
+.nfolder-name:hover,
+.nfolder-name:focus { border-color: var(--border); }
 .ncard-add {
   align-items: center;
   justify-content: center;
@@ -8580,9 +8643,14 @@ body {
 .note-card-editor {
   max-height: 55vh;
   overflow: auto;
+  text-align: left; /* .modal'ın ortalaması metne geçmesin */
+  padding-top: 0; /* yapışkan araç çubuğunun üstünde boşluk kalmasın */
   padding-left: 22px; /* sürükleme tutamacına yer */
 }
 .note-card-editor .note-toolbar { background: var(--panel); }
+/* Dar pencerede araç çubuğu iki satıra sığsın */
+.note-card-editor .nt-sep { margin: 4px 2px; }
+.note-card-editor .nt-btn { min-width: 28px; padding: 0 5px; }
 .note-card-editor .note-content .ProseMirror {
   min-height: 160px;
   font-size: 15px;

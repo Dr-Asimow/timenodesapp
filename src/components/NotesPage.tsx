@@ -1,13 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   addTodo,
   deleteNoteCard,
+  deleteNoteFolder,
   loadNoteCards,
+  loadNoteFolders,
   saveNoteCard,
+  saveNoteFolders,
+  saveNotePlacement,
   type NoteCard,
+  type NoteFolder,
   type PageDoc,
 } from "../db";
 import { NoteEditor } from "./note/NoteEditor";
+import { HabitColorPicker } from "./note/NotePage";
+import { NoteGrid, type GridItem } from "./NoteGrid";
+import { IconFolder } from "./Icons";
 import { newId, toISODate } from "../storage";
 
 // Popup'ta düzenlenen not (henüz kaydedilmemiş olabilir)
@@ -17,6 +25,8 @@ type Draft = {
   body: string;
   reminderAt: string | null;
   calendarDay: string | null;
+  folderId: string | null;
+  position: number;
   isNew: boolean;
 };
 
@@ -91,6 +101,8 @@ function errText(e: unknown): string {
   return String(e);
 }
 
+const folderVar = (c: string | null) => ({ "--fc": c ?? "var(--accent)" }) as CSSProperties;
+
 // Notlar sayfası: not kartları + "Yeni not" kartı. Karta tıklayınca popup açılır;
 // orada başlık/metin yazılır, hatırlatıcı kurulur ya da not takvime eklenir.
 export function NotesPage({
@@ -103,6 +115,13 @@ export function NotesPage({
   onTodosChanged: (dayISO: string) => void;
 }) {
   const [notes, setNotes] = useState<NoteCard[]>([]);
+  const [folders, setFolders] = useState<NoteFolder[]>([]);
+  // Açık klasör; null = notlar ana sayfası
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [draggingNote, setDraggingNote] = useState<string | null>(null);
+  const [backOver, setBackOver] = useState(false);
+  // Sıra/klasör yazmaları sırayla gider
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [reminderInput, setReminderInput] = useState("");
   const [calendarInput, setCalendarInput] = useState("");
@@ -114,10 +133,106 @@ export function NotesPage({
 
   useEffect(() => {
     if (!userId) return;
-    loadNoteCards()
-      .then(setNotes)
-      .catch((e) => setErr("Notlar yüklenemedi: " + errText(e)));
+    void reload();
   }, [userId]);
+
+  async function reload() {
+    try {
+      const [n, f] = await Promise.all([loadNoteCards(), loadNoteFolders()]);
+      setNotes(n);
+      setFolders(f);
+    } catch (e) {
+      setErr("Notlar yüklenemedi: " + errText(e));
+    }
+  }
+
+  const folder = folders.find((f) => f.id === folderId) ?? null;
+
+  // Bir sayfadaki kartların sıralı id'leri (ana sayfada notlar + klasörler)
+  function orderOf(fid: string | null): string[] {
+    const cards = notes.filter((n) => n.folderId === fid);
+    const list: { id: string; position: number }[] = fid ? cards : [...cards, ...folders];
+    return [...list].sort((a, b) => a.position - b.position).map((x) => x.id);
+  }
+
+  // Yeni yerleşimi uygula: `order` sayfanın son sırası, `patch` klasörü değişen notlar.
+  // Yalnız yeri değişen satırlar yazılır; hata olursa sunucudaki hal geri yüklenir.
+  function arrange(
+    order: string[],
+    patch: Record<string, string | null> = {},
+    baseFolders: NoteFolder[] = folders,
+    after?: () => Promise<void>
+  ) {
+    const pos = new Map(order.map((id, i) => [id, i + 1]));
+    const placeF = (f: NoteFolder) => ({ ...f, position: pos.get(f.id) ?? f.position });
+    const placeN = (n: NoteCard) => ({
+      ...n,
+      position: pos.get(n.id) ?? n.position,
+      folderId: n.id in patch ? patch[n.id] : n.folderId,
+    });
+    const oldF = new Map(folders.map((f) => [f.id, f.position]));
+    const oldN = new Map(notes.map((n) => [n.id, n]));
+    const chF = baseFolders.map(placeF).filter((f) => oldF.get(f.id) !== f.position);
+    const chN = notes.map(placeN).filter((n) => {
+      const o = oldN.get(n.id)!;
+      return o.position !== n.position || o.folderId !== n.folderId;
+    });
+    setFolders(baseFolders.map(placeF));
+    // Az önce kaydedilen not içeriği ezilmesin diye güncel liste üzerinden
+    setNotes((cur) => cur.map(placeN));
+    write(async () => {
+      // Önce klasör: notlar ona bağlanacak
+      if (chF.length) await saveNoteFolders(userId, chF);
+      if (chN.length) await saveNotePlacement(userId, chN);
+      await after?.();
+    });
+  }
+
+  function write(job: () => Promise<void>) {
+    setErr(null);
+    chain.current = chain.current.then(job).catch(async (e) => {
+      await reload();
+      setErr("Kaydedilemedi: " + errText(e));
+    });
+  }
+
+  function moveCard(id: string, targetId: string, after: boolean) {
+    const order = orderOf(folderId).filter((x) => x !== id);
+    order.splice(order.indexOf(targetId) + (after ? 1 : 0), 0, id);
+    arrange(order);
+  }
+
+  // Not klasöre girer; hedef bir notsa ikisinden yeni klasör oluşur
+  function dropInto(id: string, targetId: string) {
+    const root = orderOf(null).filter((x) => x !== id);
+    if (folders.some((f) => f.id === targetId)) {
+      const inside = orderOf(targetId);
+      return arrange([...inside, id], { [id]: targetId });
+    }
+    const f: NoteFolder = { id: newId(), name: "Yeni klasör", color: null, position: 0 };
+    root[root.indexOf(targetId)] = f.id;
+    // Sayfa sırası + klasör içi sıra tek seferde (id'ler ayrık olduğundan çakışmaz)
+    arrange([...root, targetId, id], { [targetId]: f.id, [id]: f.id }, [...folders, f]);
+  }
+
+  // Notlar ana sayfaya, klasörün hemen ardına çıkar
+  function moveOut(ids: string[], fid: string, after?: () => Promise<void>) {
+    const root = orderOf(null);
+    root.splice(root.indexOf(fid) + 1, 0, ...ids);
+    arrange(root, Object.fromEntries(ids.map((id) => [id, null])), folders, after);
+  }
+
+  function editFolder(f: NoteFolder) {
+    setFolders((cur) => cur.map((x) => (x.id === f.id ? f : x)));
+    write(() => saveNoteFolders(userId, [f]));
+  }
+
+  function removeFolder(f: NoteFolder) {
+    if (!confirm("Klasör silinsin mi? İçindeki notlar silinmez, ana sayfaya döner.")) return;
+    setFolderId(null);
+    moveOut(orderOf(f.id), f.id, () => deleteNoteFolder(f.id));
+    setFolders((cur) => cur.filter((x) => x.id !== f.id));
+  }
 
   function openDraft(n: NoteCard | null) {
     const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
@@ -130,6 +245,14 @@ export function NotesPage({
             body: "",
             reminderAt: null,
             calendarDay: null,
+            folderId,
+            // Yeni not sayfanın başına gelir
+            position: Math.min(
+              1,
+              ...[...notes.filter((x) => x.folderId === folderId), ...(folderId ? [] : folders)].map(
+                (x) => x.position
+              )
+            ) - 1,
             isNew: true,
           }
     );
@@ -149,6 +272,8 @@ export function NotesPage({
       body: d.body,
       reminderAt: d.reminderAt,
       calendarDay: d.calendarDay,
+      folderId: d.folderId,
+      position: d.position,
     });
     setNotes((cur) => [saved, ...cur.filter((x) => x.id !== saved.id)]);
     return { ...saved, isNew: false };
@@ -158,6 +283,7 @@ export function NotesPage({
     if (!draft) return;
     setBusy(true);
     try {
+      await chain.current; // bekleyen sıralama yazmaları bitsin
       await persist(draft);
       setDraft(null);
     } catch (e: unknown) {
@@ -233,32 +359,121 @@ export function NotesPage({
     }
   }
 
+  function gridItem(id: string): GridItem {
+    const f = folders.find((x) => x.id === id);
+    if (f) {
+      const inside = notes
+        .filter((n) => n.folderId === f.id)
+        .sort((a, b) => a.position - b.position);
+      return {
+        id,
+        kind: "folder",
+        className: "ncard-folder",
+        style: folderVar(f.color),
+        body: (
+          <>
+            <span className="ncard-title"><IconFolder size={18} /> {f.name}</span>
+            <span className="ncard-body">
+              {inside.map((n) => n.title || "Başlıksız not").join("\n")}
+            </span>
+            <span className="ncard-badges">
+              <span className="ncard-badge">{inside.length} not</span>
+            </span>
+          </>
+        ),
+      };
+    }
+    const n = notes.find((x) => x.id === id)!;
+    const text = bodyText(n.body);
+    return {
+      id,
+      kind: "note",
+      body: (
+        <>
+          <span className="ncard-title">{n.title || "Başlıksız not"}</span>
+          {text ? <span className="ncard-body">{text}</span> : null}
+          {n.reminderAt || n.calendarDay ? (
+            <span className="ncard-badges">
+              {n.reminderAt ? (
+                <span className="ncard-badge">⏰ {fmtDateTime(n.reminderAt)}</span>
+              ) : null}
+              {n.calendarDay ? (
+                <span className="ncard-badge">📅 {fmtDay(n.calendarDay)}</span>
+              ) : null}
+            </span>
+          ) : null}
+        </>
+      ),
+    };
+  }
+
   return (
     <div className="notes-page">
-      <h2 className="notes-h">Notlar</h2>
-      {err && !draft ? <div className="note-err">{err}</div> : null}
-      <div className="ncards">
-        <button className="ncard ncard-add" onClick={() => openDraft(null)}>
-          <span className="hcap-plus">+</span>
-          <span className="hcap-add-label">Yeni not ekle</span>
-        </button>
-        {notes.map((n) => (
-          <button className="ncard" key={n.id} onClick={() => openDraft(n)}>
-            <span className="ncard-title">{n.title || "Başlıksız not"}</span>
-            {bodyText(n.body) ? <span className="ncard-body">{bodyText(n.body)}</span> : null}
-            {n.reminderAt || n.calendarDay ? (
-              <span className="ncard-badges">
-                {n.reminderAt ? (
-                  <span className="ncard-badge">⏰ {fmtDateTime(n.reminderAt)}</span>
-                ) : null}
-                {n.calendarDay ? (
-                  <span className="ncard-badge">📅 {fmtDay(n.calendarDay)}</span>
-                ) : null}
-              </span>
-            ) : null}
+      {folder ? (
+        <div className="nfolder-head" style={folderVar(folder.color)}>
+          <button
+            className={`ghost-btn nfolder-back${backOver ? " drop" : ""}`}
+            title="Notlar ana sayfası (notu buraya bırakırsan klasörden çıkar)"
+            onClick={() => setFolderId(null)}
+            onDragEnter={(e) => draggingNote && e.preventDefault()}
+            onDragOver={(e) => {
+              if (!draggingNote) return;
+              e.preventDefault();
+              if (!backOver) setBackOver(true);
+            }}
+            onDragLeave={() => setBackOver(false)}
+            onDrop={(e) => {
+              if (!draggingNote) return;
+              e.preventDefault();
+              setBackOver(false);
+              setDraggingNote(null);
+              moveOut([draggingNote], folder.id);
+            }}
+          >
+            {draggingNote ? "Klasörden çıkar" : "← Notlar"}
           </button>
-        ))}
-      </div>
+          <input
+            key={folder.id}
+            className="nfolder-name"
+            defaultValue={folder.name}
+            aria-label="Klasör adı"
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onBlur={(e) => {
+              const name = e.target.value.trim();
+              if (!name) e.target.value = folder.name;
+              else if (name !== folder.name) editFolder({ ...folder, name });
+            }}
+          />
+          <HabitColorPicker
+            title="Klasör rengi"
+            color={folder.color}
+            onChange={(color) => editFolder({ ...folder, color })}
+          />
+          <button className="ghost-btn danger" onClick={() => removeFolder(folder)}>
+            Klasörü sil
+          </button>
+        </div>
+      ) : (
+        <h2 className="notes-h">Notlar</h2>
+      )}
+      {err && !draft ? <div className="note-err">{err}</div> : null}
+      <NoteGrid
+        key={folderId ?? "root"}
+        items={orderOf(folderId).map(gridItem)}
+        first={
+          <button className="ncard ncard-add" onClick={() => openDraft(null)}>
+            <span className="hcap-plus">+</span>
+            <span className="hcap-add-label">Yeni not ekle</span>
+          </button>
+        }
+        onOpen={(it) => {
+          if (it.kind === "folder") setFolderId(it.id);
+          else openDraft(notes.find((n) => n.id === it.id) ?? null);
+        }}
+        onMove={moveCard}
+        onInto={folderId ? undefined : dropInto}
+        onDragItem={(it) => setDraggingNote(it?.kind === "note" ? it.id : null)}
+      />
 
       {draft ? (
         <div className="modal-overlay" onClick={() => !busy && close()}>
@@ -305,6 +520,26 @@ export function NotesPage({
               >
                 📅 {draft.calendarDay ? fmtDay(draft.calendarDay) : "Takvime ekle"}
               </button>
+              {folder && !draft.isNew ? (
+                <button
+                  className="note-chip"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await persist(draft);
+                      setDraft(null);
+                      moveOut([draft.id], folder.id);
+                    } catch (e: unknown) {
+                      setErr("Kaydedilemedi: " + errText(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Klasörden çıkar
+                </button>
+              ) : null}
             </div>
 
             {msg ? <div className="note-modal-msg small">{msg}</div> : null}

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
@@ -8,6 +8,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
 import Image from "@tiptap/extension-image";
+import TextAlign from "@tiptap/extension-text-align";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { SlashCommand } from "./SlashCommand";
 import { uploadNoteImage, type PageDoc } from "../../db";
@@ -30,6 +31,19 @@ const HILITE_COLORS = [
   { name: "Kırmızı", v: "rgba(255,107,107,0.25)" },
   { name: "Mor", v: "rgba(192,132,252,0.25)" },
 ];
+
+const ALIGNS = [
+  { v: "left", title: "Sola yasla", d: "M2 3.5h12M2 8h7M2 12.5h10" },
+  { v: "center", title: "Ortala", d: "M2 3.5h12M4.5 8h7M3 12.5h10" },
+  { v: "right", title: "Sağa yasla", d: "M2 3.5h12M7 8h7M4 12.5h10" },
+];
+function AlignIcon({ d }: { d: string }) {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+      <path d={d} />
+    </svg>
+  );
+}
 
 // Görseli sıkıştır + yükle, sonra editöre ekle (verilen konuma ya da imlece).
 async function uploadAndInsert(
@@ -94,6 +108,7 @@ export function NoteEditor({
       TextStyle,
       Color,
       Highlight.configure({ multicolor: true }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       Image.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({
         placeholder: "Yazmaya başla… blok eklemek için '/' yaz",
@@ -239,6 +254,22 @@ function Toolbar({
       </div>
       <div className="nt-sep" />
       <div className="nt-group">
+        {ALIGNS.map((a) => (
+          <Btn
+            key={a.v}
+            on={() => c().setTextAlign(a.v).run()}
+            // Hizası hiç seçilmemiş paragraf solda sayılır
+            active={
+              editor.isActive({ textAlign: a.v }) ||
+              (a.v === "left" && !ALIGNS.some((x) => editor.isActive({ textAlign: x.v })))
+            }
+            label={<AlignIcon d={a.d} />}
+            title={a.title}
+          />
+        ))}
+      </div>
+      <div className="nt-sep" />
+      <div className="nt-group">
         <LinkBtn editor={editor} />
         <ColorBtn
           label="A"
@@ -274,7 +305,7 @@ function Btn({
 }: {
   on: () => void;
   active: boolean;
-  label: string;
+  label: ReactNode;
   title?: string;
   cls?: string;
 }) {
@@ -282,7 +313,8 @@ function Btn({
     <button
       type="button"
       className={`nt-btn ${cls ?? ""} ${active ? "on" : ""}`}
-      title={title ?? label}
+      title={title ?? (typeof label === "string" ? label : undefined)}
+      aria-pressed={active}
       onMouseDown={(e) => {
         e.preventDefault();
         on();

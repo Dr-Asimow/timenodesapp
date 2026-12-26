@@ -1676,6 +1676,8 @@ export type NoteCard = {
   body: string;
   reminderAt: string | null; // ISO timestamp
   calendarDay: string | null; // YYYY-MM-DD
+  folderId: string | null; // null = ana sayfada
+  position: number;
   updatedAt: string;
 };
 
@@ -1686,16 +1688,18 @@ function toNoteCard(r: Record<string, unknown>): NoteCard {
     body: (r.body as string) ?? "",
     reminderAt: (r.reminder_at as string) ?? null,
     calendarDay: (r.calendar_day as string) ?? null,
+    folderId: (r.folder_id as string) ?? null,
+    position: (r.position as number) ?? 0,
     updatedAt: (r.updated_at as string) ?? "",
   };
 }
 
-// Kullanıcının tüm notları, en son düzenlenen önce
+// Kullanıcının tüm notları (sıra: position)
 export async function loadNoteCards(): Promise<NoteCard[]> {
   const { data, error } = await supabase
     .from("note_cards")
     .select("*")
-    .order("updated_at", { ascending: false });
+    .order("position");
   if (error) throw error;
   return ((data ?? []) as Record<string, unknown>[]).map(toNoteCard);
 }
@@ -1709,6 +1713,8 @@ export async function saveNoteCard(
     body: string;
     reminderAt: string | null;
     calendarDay: string | null;
+    folderId: string | null;
+    position: number;
   }
 ): Promise<NoteCard> {
   const { data, error } = await supabase
@@ -1720,6 +1726,8 @@ export async function saveNoteCard(
       body: note.body,
       reminder_at: note.reminderAt,
       calendar_day: note.calendarDay,
+      folder_id: note.folderId,
+      position: note.position,
       updated_at: new Date().toISOString(),
     })
     .select("*")
@@ -1730,5 +1738,51 @@ export async function saveNoteCard(
 
 export async function deleteNoteCard(id: string): Promise<void> {
   const { error } = await supabase.from("note_cards").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// Yalnız kartların yeri (sıra + klasör); içerik ve düzenleme tarihi değişmez
+export async function saveNotePlacement(
+  userId: string,
+  notes: Pick<NoteCard, "id" | "folderId" | "position">[]
+): Promise<void> {
+  const { error } = await supabase.from("note_cards").upsert(
+    notes.map((n) => ({
+      id: n.id,
+      user_id: userId,
+      folder_id: n.folderId,
+      position: n.position,
+    }))
+  );
+  if (error) throw error;
+}
+
+// --- Not klasörleri (note_folders) ---------------------------------------
+
+export type NoteFolder = {
+  id: string;
+  name: string;
+  color: string | null; // null = tema rengi
+  position: number;
+};
+
+export async function loadNoteFolders(): Promise<NoteFolder[]> {
+  const { data, error } = await supabase
+    .from("note_folders")
+    .select("id,name,color,position")
+    .order("position");
+  if (error) throw error;
+  return (data ?? []) as NoteFolder[];
+}
+
+export async function saveNoteFolders(userId: string, folders: NoteFolder[]): Promise<void> {
+  const { error } = await supabase
+    .from("note_folders")
+    .upsert(folders.map((f) => ({ ...f, user_id: userId })));
+  if (error) throw error;
+}
+
+export async function deleteNoteFolder(id: string): Promise<void> {
+  const { error } = await supabase.from("note_folders").delete().eq("id", id);
   if (error) throw error;
 }
