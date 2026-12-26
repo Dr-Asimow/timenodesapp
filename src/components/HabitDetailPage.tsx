@@ -7,7 +7,6 @@ import {
   savePageById,
   deletePageById,
   addTopic,
-  deleteTopic,
   type HabitDetail,
   type HabitPageMeta,
 } from "../db";
@@ -16,6 +15,7 @@ import { dateDMY } from "./BadgeCard";
 import { IconNote, IconPencil } from "./Icons";
 import { NotePage, HabitColorPicker } from "./note/NotePage";
 import { HabitIconPicker } from "./HabitIcon";
+import { TopicEditPopup } from "./TopicEditPopup";
 
 // Etkinlik detay sayfası: ad, kategoriler (konular), zaman istatistikleri
 // (hafta/ay/yıl/tüm zamanlar) ve etkinlik sağlığı. "Notlar" butonu üzerinden
@@ -47,6 +47,7 @@ export function HabitDetailPage({
   const [detail, setDetail] = useState<HabitDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [newTopic, setNewTopic] = useState("");
+  const [editingTopic, setEditingTopic] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(name);
@@ -123,11 +124,6 @@ export function HabitDetailPage({
     } finally {
       setBusy(false);
     }
-  }
-
-  async function removeTopic(id: string) {
-    await deleteTopic(id).catch(() => {});
-    await refresh();
   }
 
   // Uyarı ertelemesini uygula: App'e bildir + yerel state'i iyimser güncelle
@@ -396,13 +392,18 @@ export function HabitDetailPage({
                         <li key={t.id} className="hp-topic-card">
                           <div className="hp-topic-head">
                             <span className="hp-topic-name">{t.name}</span>
-                            <button
-                              className="goal-popup-del"
-                              onClick={() => removeTopic(t.id)}
-                              aria-label="Sil"
-                            >
-                              ×
-                            </button>
+                            {t.archived ? (
+                              <span className="muted small">Kaldırıldı</span>
+                            ) : (
+                              <button
+                                className="topic-edit-btn"
+                                onClick={() => setEditingTopic(t)}
+                                aria-label="Kategoriyi düzenle"
+                                title="Düzenle"
+                              >
+                                <IconPencil size={14} />
+                              </button>
+                            )}
                           </div>
                           <p className="muted small hp-topic-created">
                             Oluşturulma: {dateDMY(t.createdAt)}
@@ -417,6 +418,14 @@ export function HabitDetailPage({
                       ))}
                     </ul>
                   )}
+                  {editingTopic ? (
+                    <TopicEditPopup
+                      topic={editingTopic}
+                      onRenamed={() => refresh()}
+                      onRemoved={() => refresh()}
+                      onClose={() => setEditingTopic(null)}
+                    />
+                  ) : null}
                   <form
                     className="goal-popup-add hp-topic-add"
                     onSubmit={(e) => {

@@ -7,7 +7,30 @@ import {
   mondayOf,
   emptyMinutes,
   emptyNotes,
+  weeksOfYear,
 } from "./storage";
+
+// Çalışma kayıtları (süzgeç verilmezse tüm yıllar). Sunucu tek istekte en çok 1000 satır
+// döndürdüğü için sayfa sayfa çekilir; yoksa eski yıllar sessizce eksik kalır.
+async function loadAllWork<T>(
+  cols: string,
+  filter: { habitId?: string; from?: string; to?: string } = {}
+): Promise<T[]> {
+  const out: T[] = [];
+  for (;;) {
+    let q = supabase.from("topic_minutes").select(cols, { count: "exact" });
+    if (filter.habitId) q = q.eq("habit_id", filter.habitId);
+    if (filter.from) q = q.gte("day", filter.from);
+    if (filter.to) q = q.lte("day", filter.to);
+    const { data, error, count } = await q
+      .order("id")
+      .range(out.length, out.length + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as unknown as T[];
+    out.push(...rows);
+    if (rows.length === 0 || out.length >= (count ?? 0)) return out;
+  }
+}
 
 // Bir yılın hafta numarasına göre gün bazında çalışma dakikaları (Haftalar sayfası ısı haritası)
 // Dönüş: { [haftaNo]: [Pzt, Sal, Çar, Per, Cum, Cmt, Paz] } (dakika)
@@ -15,14 +38,14 @@ export async function loadYearTotals(
   year: number
 ): Promise<Record<number, number[]>> {
   // Çalışma dakikaları tek defterden: topic_minutes (kategorili + kategorisiz NULL).
-  const { data, error } = await supabase
-    .from("topic_minutes")
-    .select("day,work_min")
-    .gte("day", `${year}-01-01`)
-    .lte("day", `${year}-12-31`);
-  if (error) throw error;
+  // Aralık yılın haftalarına göredir: yılbaşına denk gelen hafta bölünmesin.
+  const weeks = weeksOfYear(year);
+  const rows = await loadAllWork<{ day: string; work_min: number }>("day,work_min", {
+    from: weeks[0].startISO,
+    to: toISODate(addDays(weeks[weeks.length - 1].startISO, 6)),
+  });
   const map: Record<number, number[]> = {};
-  for (const r of (data as { day: string; work_min: number }[]) ?? []) {
+  for (const r of rows) {
     const d = new Date(r.day + "T00:00:00");
     const wk = isoWeekNumber(d);
     if (!map[wk]) map[wk] = [0, 0, 0, 0, 0, 0, 0];
@@ -39,7 +62,7 @@ export type HabitSeries = {
   id: string;
   name: string;
   color: string | null;
-  daily: Record<string, number>; // gün ISO (YYYY-MM-DD) → çalışma dk
+  daily: Record<string, number>; // gün ISO (YYYY-MM-DD) → çalışma dk (tüm yıllar)
 };
 
 export type YearStats = {
@@ -55,21 +78,18 @@ export type YearStats = {
 
 export async function loadYearStats(year: number): Promise<YearStats> {
   // Çalışma dakikaları tek defterden (topic_minutes), mola dakikaları entries'ten.
-  const [workRes, breakRes] = await Promise.all([
-    supabase
-      .from("topic_minutes")
-      .select("habit_id,day,work_min")
-      .gte("day", `${year}-01-01`)
-      .lte("day", `${year}-12-31`),
+  // Çalışma tüm yıllar için çekilir; yıla ait özetler aşağıda süzülür.
+  const [entries, breakRes] = await Promise.all([
+    loadAllWork<{ habit_id: string; day: string; work_min: number }>(
+      "habit_id,day,work_min"
+    ),
     supabase
       .from("entries")
       .select("break_min")
       .gte("day", `${year}-01-01`)
       .lte("day", `${year}-12-31`),
   ]);
-  if (workRes.error) throw workRes.error;
   if (breakRes.error) throw breakRes.error;
-  const entries = workRes.data;
 
   const { data: habitRows } = await supabase
     .from("habits")
@@ -93,11 +113,17 @@ export async function loadYearStats(year: number): Promise<YearStats> {
   for (const b of (breakRes.data as { break_min: number }[]) ?? [])
     totalBreak += b.break_min;
 
-  for (const e of (entries as {
-    habit_id: string;
-    day: string;
-    work_min: number;
-  }[]) ?? []) {
+  const allMap = new Map<string, number>();
+  for (const e of entries) {
+    allMap.set(e.habit_id, (allMap.get(e.habit_id) ?? 0) + e.work_min);
+    let s = seriesMap.get(e.habit_id);
+    if (!s) {
+      s = {};
+      seriesMap.set(e.habit_id, s);
+    }
+    s[e.day] = (s[e.day] ?? 0) + e.work_min;
+
+    if (!e.day.startsWith(`${year}-`)) continue; // buradan sonrası yalnız seçili yıl
     totalWork += e.work_min;
     const d = new Date(e.day + "T00:00:00");
     const wk = isoWeekNumber(d);
@@ -107,13 +133,6 @@ export async function loadYearStats(year: number): Promise<YearStats> {
       (perHabitMin.get(e.habit_id) ?? 0) + e.work_min
     );
     dayWork.set(e.day, (dayWork.get(e.day) ?? 0) + e.work_min);
-
-    let s = seriesMap.get(e.habit_id);
-    if (!s) {
-      s = {};
-      seriesMap.set(e.habit_id, s);
-    }
-    s[e.day] = (s[e.day] ?? 0) + e.work_min;
   }
 
   const perHabit = [...perHabitMin.entries()]
@@ -143,12 +162,6 @@ export async function loadYearStats(year: number): Promise<YearStats> {
   }
 
   // Tüm zamanlar dağılımı (yıl filtresi olmadan, alışkanlık bazında toplam)
-  const { data: allEntries } = await supabase
-    .from("topic_minutes")
-    .select("habit_id,work_min");
-  const allMap = new Map<string, number>();
-  for (const e of (allEntries as { habit_id: string; work_min: number }[]) ?? [])
-    allMap.set(e.habit_id, (allMap.get(e.habit_id) ?? 0) + e.work_min);
   const allTimePerHabit = [...allMap.entries()]
     .map(([id, min]) => ({ id, name: names.get(id) ?? "—", min, color: colors.get(id) ?? null }))
     .filter((x) => x.min > 0)
@@ -1117,6 +1130,7 @@ export async function loadTopics(habitId: string): Promise<Topic[]> {
     .from("topics")
     .select("id,habit_id,name")
     .eq("habit_id", habitId)
+    .eq("archived", false)
     .order("created_at", { ascending: true });
   if (error) throw error;
   return ((data as { id: string; habit_id: string; name: string }[]) ?? []).map(
@@ -1129,6 +1143,24 @@ export async function addTopic(
   habitId: string,
   name: string
 ): Promise<Topic> {
+  // Aynı adla kaldırılmış konu varsa yenisini açma, onu geri getir (geçmişiyle devam etsin)
+  const old = await supabase
+    .from("topics")
+    .select("id")
+    .eq("habit_id", habitId)
+    .eq("name", name)
+    .eq("archived", true)
+    .limit(1);
+  if (old.error) throw old.error;
+  const oldId = (old.data as { id: string }[])[0]?.id;
+  if (oldId) {
+    const { error } = await supabase
+      .from("topics")
+      .update({ archived: false })
+      .eq("id", oldId);
+    if (error) throw error;
+    return { id: oldId, habitId, name };
+  }
   const { data, error } = await supabase
     .from("topics")
     .insert({ user_id: userId, habit_id: habitId, name })
@@ -1139,8 +1171,17 @@ export async function addTopic(
   return { id: r.id, habitId: r.habit_id, name: r.name };
 }
 
-export async function deleteTopic(id: string): Promise<void> {
-  const { error } = await supabase.from("topics").delete().eq("id", id);
+export async function renameTopic(id: string, name: string): Promise<void> {
+  const { error } = await supabase.from("topics").update({ name }).eq("id", id);
+  if (error) throw error;
+}
+
+// Konuyu ileriye dönük kaldır. Satır SİLİNMEZ: silinirse geçmiş süreleri de gider.
+export async function archiveTopic(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("topics")
+    .update({ archived: true })
+    .eq("id", id);
   if (error) throw error;
 }
 
@@ -1215,25 +1256,10 @@ export async function loadTopicMinutes(
 
 // Habit bazında konu serileri (istatistik dağılımı için). Konusuz (topic_id NULL)
 // satırlar burada YER ALMAZ — Stats onları "habit toplamı − konular" farkından
-// hesaplar. Yıl-içi günlük kırılım + tüm-zamanlar toplamı birlikte döner; böylece
+// hesaplar. Günlük kırılım (tüm yıllar) + tüm-zamanlar toplamı birlikte döner; böylece
 // hafta/ay/yıl/tüm aralık filtresi tek veriden hesaplanabilir.
-export async function loadYearTopicStats(
-  year: number
-): Promise<Record<string, TopicSeries[]>> {
-  const [yearRes, allRes] = await Promise.all([
-    supabase
-      .from("topic_minutes")
-      .select("habit_id,topic_id,day,work_min,topics(name)")
-      .gte("day", `${year}-01-01`)
-      .lte("day", `${year}-12-31`)
-      .not("topic_id", "is", null),
-    supabase
-      .from("topic_minutes")
-      .select("habit_id,topic_id,work_min,topics(name)")
-      .not("topic_id", "is", null),
-  ]);
-  if (yearRes.error) throw yearRes.error;
-  if (allRes.error) throw allRes.error;
+export async function loadTopicStats(): Promise<Record<string, TopicSeries[]>> {
+  const rows = await loadAllWork<any>("habit_id,topic_id,day,work_min,topics(name)");
 
   const byHabit = new Map<string, Map<string, TopicSeries>>();
   const nameOf = (r: any): string =>
@@ -1246,14 +1272,10 @@ export async function loadYearTopicStats(
     return s;
   }
 
-  // Tüm-zamanlar toplamı ("Tüm zamanlar" aralığı için)
-  for (const r of ((allRes.data ?? []) as any[])) {
+  for (const r of rows) {
+    if (r.topic_id == null) continue;
     const s = ensure(r.habit_id, r.topic_id, nameOf(r));
     s.allMin += r.work_min;
-  }
-  // Yıl-içi günlük kırılım (yıl/ay/hafta aralıkları için)
-  for (const r of ((yearRes.data ?? []) as any[])) {
-    const s = ensure(r.habit_id, r.topic_id, nameOf(r));
     s.daily[r.day] = (s.daily[r.day] ?? 0) + r.work_min;
   }
 
@@ -1273,7 +1295,8 @@ export type HabitTimeStats = {
   week: number;
 };
 
-export type HabitTopicDetail = Topic & HabitTimeStats & { createdAt: string };
+export type HabitTopicDetail = Topic &
+  HabitTimeStats & { createdAt: string; archived: boolean };
 
 // Etkinlik sağlığı: son (en fazla 7, etkinlik daha yeniyse ömrü kadar) gün
 // içinde kaç farklı günde çalışma yapıldığına dayanır. Az da olsa her gün
@@ -1321,7 +1344,7 @@ export async function loadHabitDetail(habitId: string): Promise<HabitDetail> {
   const monthStart = toISODate(new Date(today.getFullYear(), today.getMonth(), 1));
   const weekStart = toISODate(mondayOf(today));
 
-  const [habitRes, topicsRes, topicMinRes] = await Promise.all([
+  const [habitRes, topicsRes, topicMinRows] = await Promise.all([
     supabase
       .from("habits")
       .select("created_at,health_snooze_until,health_muted")
@@ -1329,17 +1352,17 @@ export async function loadHabitDetail(habitId: string): Promise<HabitDetail> {
       .single(),
     supabase
       .from("topics")
-      .select("id,habit_id,name,created_at")
+      .select("id,habit_id,name,created_at,archived")
       .eq("habit_id", habitId)
       .order("created_at", { ascending: true }),
-    supabase.from("topic_minutes").select("topic_id,day,work_min").eq("habit_id", habitId),
+    loadAllWork<{ topic_id: string | null; day: string; work_min: number }>(
+      "topic_id,day,work_min",
+      { habitId }
+    ),
   ]);
   if (habitRes.error) throw habitRes.error;
   if (topicsRes.error) throw topicsRes.error;
-  if (topicMinRes.error) throw topicMinRes.error;
 
-  const topicMinRows =
-    (topicMinRes.data as { topic_id: string | null; day: string; work_min: number }[]) ?? [];
   // Çalışma tek defterden: gün bazında topla (kategorili + kategorisiz NULL).
   const workByDay = new Map<string, number>();
   for (const r of topicMinRows)
@@ -1389,14 +1412,24 @@ export async function loadHabitDetail(habitId: string): Promise<HabitDetail> {
   }
 
   const topics: HabitTopicDetail[] = (
-    (topicsRes.data as { id: string; habit_id: string; name: string; created_at: string }[]) ?? []
+    (topicsRes.data as {
+      id: string;
+      habit_id: string;
+      name: string;
+      created_at: string;
+      archived: boolean;
+    }[]) ?? []
   ).map((t) => ({
     id: t.id,
     habitId: t.habit_id,
     name: t.name,
     createdAt: t.created_at.slice(0, 10),
+    archived: t.archived,
     ...sumTimeStats(byTopic.get(t.id) ?? [], yearStart, monthStart, weekStart),
-  }));
+  }))
+    // Kaldırılmış konular yalnız geçmiş kaydı varsa görünür, sonda durur
+    .filter((t) => !t.archived || t.allTime > 0)
+    .sort((a, b) => Number(a.archived) - Number(b.archived));
 
   return {
     createdAt,

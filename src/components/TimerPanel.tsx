@@ -3,9 +3,10 @@ import type { ActiveTimer, Topic, TimerConfig, TimerSettings, WeekData } from ".
 import { isRunning, workTotalMs, phaseProgress } from "../timer";
 import { LiveTimer, TimerSetup, type PopTimerActions } from "./TimerWidget";
 import { HabitIcon } from "./HabitIcon";
-import { IconTarget } from "./Icons";
+import { IconTarget, IconPencil } from "./Icons";
+import { TopicEditPopup } from "./TopicEditPopup";
 import type { Habit } from "../types";
-import { loadTopics, addTopic, deleteTopic } from "../db";
+import { loadTopics, addTopic } from "../db";
 
 function GearIcon() {
   return (
@@ -55,6 +56,7 @@ export function TimerPanel({
   const [topics, setTopics] = useState<Topic[]>([]);
   const [showTopicList, setShowTopicList] = useState(false);
   const [topicText, setTopicText] = useState("");
+  const [editingTopic, setEditingTopic] = useState<Topic | null>(null);
   // Bir sayaç çalışırken "başka sayaca geç" formu açık mı
   const [showSwitch, setShowSwitch] = useState(false);
   const todayTimers = timers.filter((t) => t.day === todayIndex);
@@ -99,10 +101,12 @@ export function TimerPanel({
     handleAddTopic(t);
     setTopicText("");
   }
-  function handleDeleteTopic(id: string) {
+  function handleTopicRenamed(id: string, name: string) {
+    setTopics((cur) => cur.map((t) => (t.id === id ? { ...t, name } : t)));
+  }
+  function handleTopicRemoved(id: string) {
     if (selectedTopicId === id) setSelectedTopicId("");
     setTopics((cur) => cur.filter((t) => t.id !== id));
-    deleteTopic(id).catch(() => {});
   }
 
   const activeHabitName = runningTimer
@@ -240,11 +244,12 @@ export function TimerPanel({
                       </button>
                       <button
                         type="button"
-                        className="tp-topic-del"
-                        onClick={() => handleDeleteTopic(t.id)}
-                        aria-label="Sil"
+                        className="topic-edit-btn"
+                        onClick={() => setEditingTopic(t)}
+                        aria-label="Konuyu düzenle"
+                        title="Düzenle"
                       >
-                        ×
+                        <IconPencil size={14} />
                       </button>
                     </div>
                   ))}
@@ -269,6 +274,14 @@ export function TimerPanel({
               </>
             ) : null}
           </div>
+          {editingTopic ? (
+            <TopicEditPopup
+              topic={editingTopic}
+              onRenamed={handleTopicRenamed}
+              onRemoved={handleTopicRemoved}
+              onClose={() => setEditingTopic(null)}
+            />
+          ) : null}
           {topicRequired ? (
             <span className="topic-required-hint">
               Başlatmak için bir konu seç (ya da yeni konu ekle).

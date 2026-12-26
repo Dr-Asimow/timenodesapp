@@ -34,7 +34,6 @@ import {
   loadDailyPlan,
   loadTopics,
   addTopic,
-  deleteTopic,
   addTopicMinutes,
 } from "./db";
 import {
@@ -51,7 +50,7 @@ import {
 import {
   loadYearTotals,
   loadYearStats,
-  loadYearTopicStats,
+  loadTopicStats,
   loadHabitTotalsForWeek,
   loadMyFriendCode,
   loadCoinWallet,
@@ -394,12 +393,13 @@ export function App() {
   useEffect(() => {
     if ((view === "stats" || view === "weeks") && week) {
       setYearStats(null);
-      loadYearStats(week.year)
+      // Takvim yılı: haftanın yılı 1 Ocak'ta hâlâ eski yıl olabilir
+      loadYearStats(new Date().getFullYear())
         .then(setYearStats)
         .catch(() => {});
     }
     if (view === "stats" && week) {
-      loadYearTopicStats(week.year)
+      loadTopicStats()
         .then(setYearTopics)
         .catch(() => {});
     }
@@ -1561,7 +1561,7 @@ export function App() {
           />
         ) : view === "stats" ? (
           <Stats
-            year={week.year}
+            year={new Date().getFullYear()}
             weekTotalMin={weekTotalMin}
             currentWeek={week.weekNumber}
             stats={yearStats}

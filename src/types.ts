@@ -100,12 +100,12 @@ export type TopicMinute = {
   min: number;
 };
 
-// İstatistik dağılımı için konu serisi: yıl-içi günlük kırılım + tüm-zamanlar
+// İstatistik dağılımı için konu serisi: günlük kırılım (tüm yıllar) + tüm-zamanlar
 // toplamı. Aralık (hafta/ay/yıl/tüm) filtresi bu veriden hesaplanır.
 export type TopicSeries = {
   topicId: string;
   name: string;
-  daily: Record<string, number>; // yıl içi gün ISO → dk
+  daily: Record<string, number>; // gün ISO → dk
   allMin: number;                // tüm zamanlar toplamı (bu konu)
 };
 

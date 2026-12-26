@@ -28,10 +28,11 @@ function dayLabel(iso: string): string {
 type DistRange = "all" | "year" | "month" | "week";
 
 // Konu serilerini seçili aralığa göre dakikaya indir (çubuklarla aynı mantık):
-// tüm → allMin, yıl → günlük toplam, ay/hafta → o günlerin toplamı.
+// tüm → allMin, yıl → o yılın günleri, ay/hafta → o günlerin toplamı.
 function topicMinutesOf(
   series: TopicSeries[],
   range: DistRange,
+  year: number,
   weekISOs: string[],
   monthISOs: string[]
 ): { topicId: string; name: string; min: number }[] {
@@ -45,7 +46,7 @@ function topicMinutesOf(
         range === "all"
           ? t.allMin
           : range === "year"
-          ? Object.values(t.daily).reduce((a, b) => a + b, 0)
+          ? sumDays(t, Object.keys(t.daily).filter((d) => d.startsWith(`${year}-`)))
           : sumDays(t, range === "month" ? monthISOs : weekISOs),
     }))
     .filter((t) => t.min > 0)
@@ -148,6 +149,7 @@ export function Stats({
               const topics = topicMinutesOf(
                 topicsByHabit[h.id] ?? [],
                 range,
+                year,
                 thisWeekISOs,
                 thisMonthISOs
               );
@@ -236,7 +238,7 @@ export function Stats({
         </div>
 
         {stats.habitSeries.length === 0 ? (
-          <p className="muted small">Bu yıl henüz kayıt yok.</p>
+          <p className="muted small">Henüz kayıt yok.</p>
         ) : (
           <TrendChart
             series={stats.habitSeries}
@@ -274,7 +276,7 @@ function monthDays(offset: number): string[] {
 }
 
 function TrendChart({
-  series,
+  series: allSeries,
   mode,
   offset,
   onOffset,
@@ -288,6 +290,11 @@ function TrendChart({
 
   const dayISOs = mode === "weekly" ? weekDays(offset) : monthDays(offset);
   const n = dayISOs.length;
+  // Yalnız gösterilen dönemin yılında kaydı olan etkinlikler (eski yıllarınkiler kalabalık etmesin)
+  const years = new Set(dayISOs.map((d) => d.slice(0, 4)));
+  const series = allSeries.filter((h) =>
+    Object.entries(h.daily).some(([d, v]) => v > 0 && years.has(d.slice(0, 4)))
+  );
   const vals = (h: HabitSeries) => dayISOs.map((iso) => h.daily[iso] ?? 0);
   const maxVal = Math.max(1, ...series.flatMap((h) => vals(h)));
 
@@ -520,7 +527,7 @@ function periodOptions(year: number, mode: TrendMode): PeriodOption[] {
     if (first > today) break;
     const n = new Date(year, m + 1, 0).getDate();
     const days = Array.from({ length: n }, (_, i) => toISODate(new Date(year, m, i + 1)));
-    opts.push({ key: String(m), label: `${MONTHS_TR[m]} ${year}`, days });
+    opts.push({ key: first, label: `${MONTHS_TR[m]} ${year}`, days });
   }
   return opts;
 }
@@ -542,7 +549,13 @@ function PeriodCompare({ series, year }: { series: HabitSeries[]; year: number }
   const [keyA, setKeyA] = useState<string | null>(null);
   const [keyB, setKeyB] = useState<string | null>(null);
 
-  const options = periodOptions(year, mode);
+  // Kayıt tutulan ilk yıldan bu yıla: geçmiş yılların dönemleri de seçilebilir
+  const firstDay = series.flatMap((h) => Object.keys(h.daily)).sort()[0];
+  const firstYear = Math.min(year, firstDay ? Number(firstDay.slice(0, 4)) : year);
+  const groups = Array.from({ length: year - firstYear + 1 }, (_, i) => firstYear + i)
+    .map((y) => ({ year: y, options: periodOptions(y, mode) }))
+    .filter((g) => g.options.length > 0);
+  const options = groups.flatMap((g) => g.options);
   // Varsayılan: 1. = bir önceki dönem, 2. = son dönem
   const optA = options.find((o) => o.key === keyA) ?? options[options.length - 2] ?? options[0];
   const optB = options.find((o) => o.key === keyB) ?? options[options.length - 1];
@@ -595,8 +608,12 @@ function PeriodCompare({ series, year }: { series: HabitSeries[]; year: number }
               <label className="cmp-picker" key={p.label}>
                 <span className="muted small">{p.label}</span>
                 <select value={p.opt.key} onChange={(e) => p.set(e.target.value)}>
-                  {options.map((o) => (
-                    <option key={o.key} value={o.key}>{o.label}</option>
+                  {groups.map((g) => (
+                    <optgroup key={g.year} label={String(g.year)}>
+                      {g.options.map((o) => (
+                        <option key={o.key} value={o.key}>{o.label}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>

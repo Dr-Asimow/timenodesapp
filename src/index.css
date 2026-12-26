@@ -2889,11 +2889,14 @@ body {
 .tp-topic-selector { position: relative; }
 .tp-topic-item { display: flex; align-items: center; gap: 2px; }
 .tp-topic-item .tp-habit-option { flex: 1; min-width: 0; }
-.tp-topic-del {
-  flex: none; background: none; border: none; color: var(--muted);
-  font-size: 16px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer;
+.topic-edit-btn {
+  flex: none; display: grid; place-items: center; background: none; border: none;
+  color: var(--muted); padding: 6px; border-radius: 6px; cursor: pointer;
 }
-.tp-topic-del:hover { color: var(--danger); background: var(--accent-tint-2, rgba(127, 127, 127, 0.12)); }
+.topic-edit-btn:hover { color: var(--accent); background: var(--accent-tint-2, rgba(127, 127, 127, 0.12)); }
+.topic-edit-hint { margin: 0; font-size: 12px; line-height: 1.45; }
+.topic-edit-actions { display: flex; gap: 8px; }
+.topic-edit-actions > button { flex: 1; padding: 10px; }
 .tp-topic-add { display: flex; gap: 6px; padding: 6px 4px 2px; }
 .tp-topic-add .rtab-input { flex: 1; min-width: 0; }
 .tp-habit-select {

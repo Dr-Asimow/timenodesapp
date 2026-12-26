@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Topic } from "../types";
+import { IconPencil } from "./Icons";
+import { TopicEditPopup } from "./TopicEditPopup";
 
 // Konu seçme/ekleme popup'ı (etkinliğe bağlı kalıcı konular).
 // onSelect verilirse seçim modu açıktır.
@@ -9,17 +11,20 @@ export function TopicPopup({
   selectedId,
   onSelect,
   onAdd,
-  onDelete,
+  onRenamed,
+  onRemoved,
   onClose,
 }: {
   topics: Topic[];
   selectedId?: string;
   onSelect?: (id: string) => void;
   onAdd: (name: string) => void;
-  onDelete: (id: string) => void;
+  onRenamed: (id: string, name: string) => void;
+  onRemoved: (id: string) => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState("");
+  const [editing, setEditing] = useState<Topic | null>(null);
 
   function submit() {
     const t = text.trim();
@@ -79,11 +84,12 @@ export function TopicPopup({
                   <span className="goal-popup-text">{t.name}</span>
                 )}
                 <button
-                  className="goal-popup-del"
-                  onClick={() => onDelete(t.id)}
-                  aria-label="Sil"
+                  className="topic-edit-btn"
+                  onClick={() => setEditing(t)}
+                  aria-label="Konuyu düzenle"
+                  title="Düzenle"
                 >
-                  ×
+                  <IconPencil size={14} />
                 </button>
               </li>
             ))}
@@ -109,6 +115,14 @@ export function TopicPopup({
           </button>
         </form>
       </div>
+      {editing ? (
+        <TopicEditPopup
+          topic={editing}
+          onRenamed={onRenamed}
+          onRemoved={onRemoved}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </div>,
     document.body
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Topic, TopicMinute } from "../types";
 import type { DayType } from "./WeekGrid";
 import { DeltaPicker } from "./TimerWidget";
-import { loadTopicMinutes, loadTopics, addTopic, deleteTopic, addTopicMinutes, clearCellWork } from "../db";
+import { loadTopicMinutes, loadTopics, addTopic, addTopicMinutes, clearCellWork } from "../db";
 import { formatMinutes } from "../heat";
 import { TopicPopup } from "./TopicPopup";
 
@@ -97,10 +97,13 @@ export function CellPopover({
       setTopics((cur) => [...cur, t]);
     } catch { /* yoksay */ }
   }
-  function handleDeleteTopic(id: string) {
+  function handleTopicRenamed(id: string, name: string) {
+    setTopics((cur) => cur.map((t) => (t.id === id ? { ...t, name } : t)));
+    setTopicMins((cur) => cur.map((t) => (t.topicId === id ? { ...t, name } : t)));
+  }
+  function handleTopicRemoved(id: string) {
     if (selectedTopicId === id) setSelectedTopicId("");
     setTopics((cur) => cur.filter((t) => t.id !== id));
-    deleteTopic(id).catch(() => {});
   }
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -222,7 +225,8 @@ export function CellPopover({
           selectedId={selectedTopicId}
           onSelect={setSelectedTopicId}
           onAdd={handleAddTopic}
-          onDelete={handleDeleteTopic}
+          onRenamed={handleTopicRenamed}
+          onRemoved={handleTopicRemoved}
           onClose={() => setShowTopicPopup(false)}
         />
       ) : null}
