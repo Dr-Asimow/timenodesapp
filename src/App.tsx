@@ -87,6 +87,8 @@ import { RightPanel } from "./components/RightPanel";
 import { DailyPlanModal, PlanSummary } from "./components/DailyPlanModal";
 import { ShopPage } from "./components/ShopPage";
 import { ActivationPage } from "./components/ActivationPage";
+import { ProgramModal, ProgramTools, ProgramView } from "./components/ProgramView";
+import { useProgram } from "./useProgram";
 import { NotePage } from "./components/note/NotePage";
 import { HabitDetailPage } from "./components/HabitDetailPage";
 import { NotesPage } from "./components/NotesPage";
@@ -319,6 +321,9 @@ export function App() {
   const congratsSentRef = useRef(false);
 
   const userId = session?.user?.id ?? null;
+  // Haftalık program: gösterilen haftanın pazartesisi; null = haftalık tablo açık
+  const [programWeek, setProgramWeek] = useState<string | null>(null);
+  const program = useProgram(userId, programWeek);
   // Favori müzik kütüphanesi (Supabase'e kaydedilir)
   const musicFavs = useMusicPlaylists(userId);
   const username =
@@ -889,6 +894,7 @@ export function App() {
   // Haftalar sayfasından bir haftayı aç
   async function openWeek(startISO: string) {
     setCellSel(null);
+    setProgramWeek(null);
     if (week && startISO === week.startDate) {
       setViewedWeek(null); // güncel hafta
       setView("week");
@@ -1217,7 +1223,7 @@ export function App() {
   autoAdvanceRef.current = autoAdvance;
   timerSettingsRef.current = timerSettings;
   reloadBlockedRef.current =
-    noteTarget !== null || habitPageTarget !== null || planOpen;
+    noteTarget !== null || habitPageTarget !== null || planOpen || program.target !== null;
 
   // --- Render ---
   if (!authReady) return <LoadingScreen />;
@@ -1392,12 +1398,29 @@ export function App() {
       <main className="main">
         <div
           className={`page ${
-            view === "week" && !viewingOther ? "wide" : ""
+            view === "week" && (!viewingOther || programWeek) ? "wide" : ""
           }`}
         >
         {view === "week" ? (
           (() => {
-            const grid = (
+            const planSummary = (
+              <PlanSummary
+                habits={week.habits}
+                balls={planBalls}
+                onOpen={openDailyPlan}
+              />
+            );
+            const grid = programWeek ? (
+              <ProgramView
+                api={program}
+                userId={userId ?? ""}
+                monday={programWeek}
+                onMonday={setProgramWeek}
+                onExit={() => openWeek(programWeek)}
+                onOpenDayNote={(day, label) => setNoteTarget({ day, label })}
+                bottom={planSummary}
+              />
+            ) : (
               <WeekGrid
                 week={shownWeek}
                 userId={userId ?? ""}
@@ -1424,18 +1447,14 @@ export function App() {
                   openWeek(toISODate(addDays(shownWeek.startDate, 7)))
                 }
                 onToday={() => openWeek(week.startDate)}
-                bottom={
-                  viewingOther ? null : (
-                    <PlanSummary
-                      habits={week.habits}
-                      balls={planBalls}
-                      onOpen={openDailyPlan}
-                    />
-                  )
-                }
+                onProgram={() => {
+                  setCellSel(null);
+                  setProgramWeek(shownWeek.startDate);
+                }}
+                bottom={viewingOther ? null : planSummary}
               />
             );
-            if (viewingOther) {
+            if (viewingOther && !programWeek) {
               return (
                 <>
                   <div className="viewing-banner">
@@ -1519,6 +1538,7 @@ export function App() {
                   onToggleAmbient={toggleAmbient}
                   onAmbientVol={changeAmbientVol}
                   onOpenPlan={openDailyPlan}
+                  tools={programWeek ? <ProgramTools api={program} /> : undefined}
                 />
               </div>
             );
@@ -1694,6 +1714,14 @@ export function App() {
           onAddTodo={addTodoItem}
           onAddReminder={addReminderItem}
           onClose={() => setPlanOpen(false)}
+        />
+      ) : null}
+
+      {program.target ? (
+        <ProgramModal
+          key={`${program.target.day}:${program.target.block?.id}`}
+          api={program}
+          target={program.target}
         />
       ) : null}
 

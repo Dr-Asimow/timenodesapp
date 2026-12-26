@@ -6,6 +6,7 @@ import { heatLevel, formatMinutes, healthTier } from "../heat";
 import type { HabitHealthLite } from "../db";
 import { CellPopover } from "./CellPopover";
 import { IconNote } from "./Icons";
+import { ProgramToggle } from "./ProgramView";
 import { HabitIcon, HabitIconPicker } from "./HabitIcon";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -36,6 +37,7 @@ export function WeekGrid({
   onPrevWeek,
   onNextWeek,
   onToday,
+  onProgram,
   bottom,
 }: {
   week: WeekData;
@@ -60,6 +62,8 @@ export function WeekGrid({
   onPrevWeek: () => void;
   onNextWeek: () => void;
   onToday: () => void;
+  // Haftalık program görünümüne geç
+  onProgram: () => void;
   // Tablonun altında gösterilen kart (bugünün planı)
   bottom?: ReactNode;
 }) {
@@ -206,6 +210,7 @@ export function WeekGrid({
           {rangeLabel}
         </div>
         <div className="week-nav">
+          <ProgramToggle active={false} onClick={onProgram} />
           <button
             className="week-nav-btn"
             title="Önceki hafta"

@@ -382,39 +382,42 @@ function formatMinutes(min: number): string {
   return `${m} dk`;
 }
 
-export function DeltaPicker({
-  current,
-  onApply,
-  disabled = false,
+// Dikey süre çarkı: kaydırarak/sürükleyerek değer seçilir (ortadaki seçilidir)
+export function WheelPicker({
+  values,
+  index,
+  onIndex,
+  format,
+  visible = VISIBLE,
+  label,
 }: {
-  current: number;
-  onApply: (deltaMin: number) => void;
-  // true ise ekle/çıkar engellenir (ör. zorunlu konu seçilmemiş)
-  disabled?: boolean;
+  values: number[];
+  index: number;
+  onIndex: (i: number) => void;
+  format: (v: number) => string;
+  visible?: number; // aynı anda görünen satır (tek sayı)
+  label?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; startScroll: number } | null>(null);
-  const [idx, setIdx] = useState(ZERO_INDEX);
   const [dragging, setDragging] = useState(false);
-  const delta = DELTA_STEPS[idx];
-  const newTotal = Math.max(0, current + delta);
-
-  useLayoutEffect(() => {
-    if (ref.current) ref.current.scrollTop = ZERO_INDEX * ITEM_H;
-  }, []);
 
   function indexFromScroll(scrollTop: number) {
-    return Math.max(
-      0,
-      Math.min(DELTA_STEPS.length - 1, Math.round(scrollTop / ITEM_H))
-    );
+    return Math.max(0, Math.min(values.length - 1, Math.round(scrollTop / ITEM_H)));
   }
+
+  // Seçim dışarıdan değiştiyse çarkı oraya getir (kaydırmayla geldiyse dokunma)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && indexFromScroll(el.scrollTop) !== index) el.scrollTop = index * ITEM_H;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   function onScroll() {
     const el = ref.current;
     if (!el) return;
     const i = indexFromScroll(el.scrollTop);
-    if (i !== idx) setIdx(i);
+    if (i !== index) onIndex(i);
   }
 
   function onPointerDown(e: React.PointerEvent) {
@@ -440,47 +443,66 @@ export function DeltaPicker({
     }
   }
 
+  const pad = ((visible - 1) / 2) * ITEM_H;
+
+  return (
+    <div className="delta-picker-wrap" style={{ height: visible * ITEM_H }}>
+      <div
+        className={`delta-picker ${dragging ? "dragging" : ""}`}
+        ref={ref}
+        aria-label={label}
+        onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        style={{ height: visible * ITEM_H }}
+      >
+        <div style={{ height: pad, flex: "none" }} />
+        {values.map((v, i) => {
+          const dist = Math.abs(i - index);
+          return (
+            <div
+              key={v}
+              className={`delta-item ${i === index ? "sel" : ""} ${
+                dist === 1 ? "near" : ""
+              } ${v > 0 ? "pos" : v < 0 ? "neg" : ""}`}
+              style={{ height: ITEM_H }}
+            >
+              {format(v)}
+            </div>
+          );
+        })}
+        <div style={{ height: pad, flex: "none" }} />
+      </div>
+      <div className="delta-center-band" />
+    </div>
+  );
+}
+
+export function DeltaPicker({
+  current,
+  onApply,
+  disabled = false,
+}: {
+  current: number;
+  onApply: (deltaMin: number) => void;
+  // true ise ekle/çıkar engellenir (ör. zorunlu konu seçilmemiş)
+  disabled?: boolean;
+}) {
+  const [idx, setIdx] = useState(ZERO_INDEX);
+  const delta = DELTA_STEPS[idx];
+  const newTotal = Math.max(0, current + delta);
+
   function apply() {
     if (delta === 0 || disabled) return;
     onApply(delta);
     setIdx(ZERO_INDEX);
-    if (ref.current) ref.current.scrollTop = ZERO_INDEX * ITEM_H;
   }
-
-  const pad = ((VISIBLE - 1) / 2) * ITEM_H;
 
   return (
     <div className="delta-row">
-      <div className="delta-picker-wrap" style={{ height: VISIBLE * ITEM_H }}>
-        <div
-          className={`delta-picker ${dragging ? "dragging" : ""}`}
-          ref={ref}
-          onScroll={onScroll}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          style={{ height: VISIBLE * ITEM_H }}
-        >
-          <div style={{ height: pad, flex: "none" }} />
-          {DELTA_STEPS.map((v, i) => {
-            const dist = Math.abs(i - idx);
-            return (
-              <div
-                key={v}
-                className={`delta-item ${i === idx ? "sel" : ""} ${
-                  dist === 1 ? "near" : ""
-                } ${v > 0 ? "pos" : v < 0 ? "neg" : ""}`}
-                style={{ height: ITEM_H }}
-              >
-                {fmtDelta(v)}
-              </div>
-            );
-          })}
-          <div style={{ height: pad, flex: "none" }} />
-        </div>
-        <div className="delta-center-band" />
-      </div>
+      <WheelPicker values={DELTA_STEPS} index={idx} onIndex={setIdx} format={fmtDelta} />
 
       <div className="delta-apply">
         <button

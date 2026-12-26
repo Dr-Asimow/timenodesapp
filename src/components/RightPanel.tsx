@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Goal, Reminder, TodoItem, TodoDifficulty } from "../types";
 import type { TodoExtra } from "../db";
@@ -48,6 +48,7 @@ export function RightPanel({
   onToggleAmbient,
   onAmbientVol,
   onOpenPlan,
+  tools,
 }: {
   todos: TodoItem[];
   // Günü geçmiş, yapılmamış to-do'lar ("Geciken" bölümü)
@@ -74,6 +75,8 @@ export function RightPanel({
   onAmbientVol: (v: number) => void;
   // Günlük plan (gündem) modalını açar
   onOpenPlan: () => void;
+  // Verilirse üstteki sekmeli kartın içeriğinin yerine geçer (program araçları)
+  tools?: ReactNode;
 }) {
   const [tab, setTab] = useState<RightTab>("hatirlatici");
 
@@ -81,6 +84,7 @@ export function RightPanel({
     <aside className="right-panel">
       {/* Üst sekmeli kart */}
       <div className="side-card right-tabs-card">
+        {tools ?? (<>
         <div className="rtab-btns">
           <button
             className={`rtab-btn${tab === "hatirlatici" ? " active" : ""}`}
@@ -123,6 +127,7 @@ export function RightPanel({
             />
           )}
         </div>
+        </>)}
       </div>
 
       {/* Müzik player kartı */}

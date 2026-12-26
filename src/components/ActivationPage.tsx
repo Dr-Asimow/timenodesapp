@@ -9,10 +9,10 @@ import {
 } from "../db";
 import { addDays, isoWeekNumber, mondayOf, newId, toISODate } from "../storage";
 
-const DAY_NAMES = [
+export const DAY_NAMES = [
   "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar",
 ];
-const MONTHS_TR = [
+export const MONTHS_TR = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
 ];
@@ -58,7 +58,6 @@ export function ActivationPage({
 }) {
   const [monday, setMonday] = useState(() => toISODate(mondayOf(new Date())));
   const [entries, setEntries] = useState<ActivationEntry[]>([]);
-  const [sleeps, setSleeps] = useState<Record<string, ActivationSleep>>({});
   const [target, setTarget] = useState<Target | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -71,10 +70,6 @@ export function ActivationPage({
     setEntries([]); // önceki haftanın kartları yeni haftaya taşmasın
     loadActivationEntries(dayISOs[0], dayISOs[6])
       .then((list) => alive && setEntries(list))
-      .catch((e) => alive && setErr(String(e?.message ?? e)));
-    setSleeps({});
-    loadActivationSleep(dayISOs[0], dayISOs[6])
-      .then((list) => alive && setSleeps(Object.fromEntries(list.map((s) => [s.day, s]))))
       .catch((e) => alive && setErr(String(e?.message ?? e)));
     return () => {
       alive = false;
@@ -97,19 +92,6 @@ export function ActivationPage({
       await saveActivationEntry(userId, e);
     } catch (ex) {
       setErr("Kayıt kaydedilemedi: " + String((ex as Error)?.message ?? ex));
-    }
-  }
-
-  // Kalkış/yatış saati değişince kaydet (boş = silinmiş sayılır)
-  async function handleSleep(day: string, field: "wake" | "sleep", v: string) {
-    const cur = sleeps[day] ?? { day, wake: "", sleep: "" };
-    if (cur[field] === v || (v !== "" && !isValidTime(v))) return;
-    const next = { ...cur, [field]: v };
-    setSleeps((m) => ({ ...m, [day]: next }));
-    try {
-      await saveActivationSleep(userId, next);
-    } catch (ex) {
-      setErr("Saat kaydedilemedi: " + String((ex as Error)?.message ?? ex));
     }
   }
 
@@ -218,26 +200,7 @@ export function ActivationPage({
                 </th>
               ))}
             </tr>
-            <tr className="act-sleep-row">
-              {dayISOs.map((iso) => (
-                <th key={iso} className={iso === todayISO ? "today" : ""}>
-                  <div className="act-sleep">
-                    <SleepTime
-                      icon="☀"
-                      label="Kalkış saati"
-                      value={sleeps[iso]?.wake ?? ""}
-                      onCommit={(v) => handleSleep(iso, "wake", v)}
-                    />
-                    <SleepTime
-                      icon="☾"
-                      label="Yatış saati"
-                      value={sleeps[iso]?.sleep ?? ""}
-                      onCommit={(v) => handleSleep(iso, "sleep", v)}
-                    />
-                  </div>
-                </th>
-              ))}
-            </tr>
+            <SleepRow userId={userId} dayISOs={dayISOs} onError={setErr} />
           </thead>
           <tbody>
             <tr>{dayISOs.map((iso) => renderCell(iso))}</tr>
@@ -385,7 +348,7 @@ function ActivationModal({
 // yazmayı zorlaştırabiliyor; burada rakamlar yazıldıkça "21:30" biçimine
 // getirilir, ":" kendiliğinden eklenir.
 
-function isValidTime(v: string): boolean {
+export function isValidTime(v: string): boolean {
   const m = /^(\d{2}):(\d{2})$/.exec(v);
   return !!m && Number(m[1]) <= 23 && Number(m[2]) <= 59;
 }
@@ -406,6 +369,68 @@ function normalizeTime(v: string): string {
   const mm = d.slice(2).padEnd(2, "0");
   const out = `${hh}:${mm}`;
   return isValidTime(out) ? out : v;
+}
+
+// Günlerin kalkış/yatış saati satırı (aktivasyon çizelgesi + program ortak)
+export function SleepRow({
+  userId,
+  dayISOs,
+  onError,
+}: {
+  userId: string;
+  dayISOs: string[];
+  onError: (msg: string) => void;
+}) {
+  const [sleeps, setSleeps] = useState<Record<string, ActivationSleep>>({});
+  const todayISO = toISODate(new Date());
+
+  useEffect(() => {
+    let alive = true;
+    setSleeps({});
+    loadActivationSleep(dayISOs[0], dayISOs[6])
+      .then((list) => alive && setSleeps(Object.fromEntries(list.map((s) => [s.day, s]))))
+      .catch((e) => alive && onError(String(e?.message ?? e)));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayISOs[0]]);
+
+  // Kalkış/yatış saati değişince kaydet (boş = silinmiş sayılır)
+  async function handleSleep(day: string, field: "wake" | "sleep", v: string) {
+    const cur = sleeps[day] ?? { day, wake: "", sleep: "" };
+    if (cur[field] === v || (v !== "" && !isValidTime(v))) return;
+    const next = { ...cur, [field]: v };
+    setSleeps((m) => ({ ...m, [day]: next }));
+    try {
+      await saveActivationSleep(userId, next);
+    } catch (ex) {
+      onError("Saat kaydedilemedi: " + String((ex as Error)?.message ?? ex));
+    }
+  }
+
+  return (
+    <tr className="act-sleep-row">
+      {dayISOs.map((iso) => (
+        <th key={iso} className={iso === todayISO ? "today" : ""}>
+          <div className="act-sleep">
+            <SleepTime
+              icon="☀"
+              label="Kalkış saati"
+              value={sleeps[iso]?.wake ?? ""}
+              onCommit={(v) => handleSleep(iso, "wake", v)}
+            />
+            <SleepTime
+              icon="☾"
+              label="Yatış saati"
+              value={sleeps[iso]?.sleep ?? ""}
+              onCommit={(v) => handleSleep(iso, "sleep", v)}
+            />
+          </div>
+        </th>
+      ))}
+    </tr>
+  );
 }
 
 // Çizelge başlığındaki kalkış/yatış alanı: yazarken yerel tutulur,
@@ -439,7 +464,7 @@ function SleepTime({
   );
 }
 
-function TimeInput({
+export function TimeInput({
   value,
   onChange,
   label,

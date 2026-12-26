@@ -187,3 +187,21 @@ export type ActivationSleep = {
   wake: string; // "HH:MM" veya ""
   sleep: string; // "HH:MM" veya ""
 };
+
+// Haftalık program bloğu (program_blocks tablosu)
+export type ProgramRepeat = "none" | "weekly" | "biweekly" | "monthly";
+export type ProgramBlock = {
+  id: string;
+  day: string | null; // ISO tarih; null = kaydedilmiş blok (şablon)
+  until: string | null; // tekrarın son günü (dahil); null = süresiz
+  skip: string[]; // tekrardan tek tek kaldırılan günler
+  name: string;
+  goal: string;
+  category: string;
+  duration: number | null; // dakika
+  start: string; // "HH:MM" veya ""
+  end: string; // "HH:MM" veya ""
+  repeat: ProgramRepeat;
+  color: string | null; // null = tema rengi
+  position: number; // gün içindeki sıra
+};

@@ -19,6 +19,15 @@ export function IconBell({ size = 16 }: { size?: number }) {
   );
 }
 
+export function IconCalendar({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...S} width={size} height={size}>
+      <rect x="2" y="3" width="12" height="11" rx="2" />
+      <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+    </svg>
+  );
+}
+
 // Günlük plan (zaman topları)
 export function IconPlan({ size = 16 }: { size?: number }) {
   return (

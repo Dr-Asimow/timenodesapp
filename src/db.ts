@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { ActivationEntry, ActivationSleep, DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
+import type { ActivationEntry, ActivationSleep, DailyPlan, Goal, Habit, MusicPlaylist, MusicPlaylistItem, ProgramBlock, ProgramRepeat, Reminder, TimeBall, TodoItem, Topic, TopicMinute, TopicSeries, WeekData } from "./types";
 import {
   isoWeekNumber,
   toISODate,
@@ -1593,6 +1593,78 @@ export async function saveActivationSleep(userId: string, s: ActivationSleep): P
     },
     { onConflict: "user_id,day" }
   );
+  if (error) throw error;
+}
+
+// --- Haftalık program (program_blocks) ---------------------------------
+
+type ProgramRow = {
+  id: string;
+  day: string | null;
+  until_day: string | null;
+  skip_days: string[];
+  name: string;
+  goal: string;
+  category: string;
+  duration_min: number | null;
+  start_time: string;
+  end_time: string;
+  repeat_kind: ProgramRepeat;
+  color: string | null;
+  position: number;
+};
+
+// Kaydedilmiş bloklar + aralıktaki tek seferlikler + o aralığa kadar başlamış tekrarlılar
+export async function loadProgramBlocks(fromISO: string, toISO: string): Promise<ProgramBlock[]> {
+  const { data, error } = await supabase
+    .from("program_blocks")
+    .select("id,day,until_day,skip_days,name,goal,category,duration_min,start_time,end_time,repeat_kind,color,position")
+    .or(
+      `day.is.null,and(day.gte.${fromISO},day.lte.${toISO}),and(repeat_kind.neq.none,day.lte.${toISO})`
+    );
+  if (error) throw error;
+  return ((data as ProgramRow[]) ?? []).map((r) => ({
+    id: r.id,
+    day: r.day,
+    until: r.until_day,
+    skip: r.skip_days,
+    name: r.name,
+    goal: r.goal,
+    category: r.category,
+    duration: r.duration_min,
+    start: r.start_time,
+    end: r.end_time,
+    repeat: r.repeat_kind,
+    color: r.color,
+    position: r.position,
+  }));
+}
+
+// Ekle veya güncelle; hepsi tek istekte (ya hep ya hiç)
+export async function saveProgramBlocks(userId: string, blocks: ProgramBlock[]): Promise<void> {
+  const { error } = await supabase.from("program_blocks").upsert(
+    blocks.map((b) => ({
+      id: b.id,
+      user_id: userId,
+      day: b.day,
+      until_day: b.until,
+      skip_days: b.skip,
+      name: b.name,
+      goal: b.goal,
+      category: b.category,
+      duration_min: b.duration,
+      start_time: b.start,
+      end_time: b.end,
+      repeat_kind: b.repeat,
+      color: b.color,
+      position: b.position,
+    }))
+  );
+  if (error) throw error;
+}
+
+export async function deleteProgramBlock(id: string): Promise<void> {
+  const { error } = await supabase.from("program_blocks").delete().eq("id", id);
   if (error) throw error;
 }
 

@@ -8414,6 +8414,74 @@ body {
 .act-note-title { font-size: 14px; font-weight: 600; }
 .act-note-input { resize: vertical; min-height: 64px; }
 
+/* --- Haftalık program (tablo aktivasyon çizelgesinin stillerini kullanır) --- */
+.prog-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.prog-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.prog-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.prog-table { min-width: 800px; }
+.act-table .prog-cell { height: auto; padding: 0; }
+/* Sabit yükseklik: çok blok eklenirse gün kendi içinde kayar */
+.prog-day {
+  box-sizing: border-box;
+  height: 380px;
+  padding: 6px;
+  overflow-y: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  cursor: pointer;
+}
+.prog-day::-webkit-scrollbar { width: 5px; }
+.prog-day::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+@supports not selector(::-webkit-scrollbar) {
+  .prog-day { scrollbar-width: thin; }
+}
+.prog-item {
+  box-sizing: border-box;
+  padding: 7px 8px;
+  cursor: grab;
+  background: color-mix(in srgb, var(--pc) 18%, transparent);
+}
+.prog-item:hover { background: color-mix(in srgb, var(--pc) 30%, transparent); }
+.prog-item.dragging { opacity: 0.4; }
+.prog-item .act-chip { font-size: 11px; padding: 1px 6px; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+/* Net yüksekliği 0: kartları kaydırmaz, yoksa imlecin altı değişip bırakma iptal olur */
+.prog-drop { height: 3px; border-radius: 2px; margin: -5px 0 2px; background: var(--accent); pointer-events: none; }
+.prog-tabs .rtab-btn { flex: 0 0 auto; padding: 10px 18px; }
+.prog-plus { width: 40px; height: 40px; border-radius: 12px; font-size: 24px; }
+.modal.prog-modal { width: 500px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.prog-modal .delta-picker-wrap { width: 130px; }
+.prog-modal .delta-item.sel { font-size: 17px; }
+.prog-modal .act-actions { flex-wrap: wrap; }
+.prog-modal .act-actions button { font-size: 13px; white-space: nowrap; }
+.prog-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.prog-color {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--pc);
+  cursor: pointer;
+}
+.prog-color.active { box-shadow: 0 0 0 2px var(--text); }
+.prog-hint { margin: 0; }
+
 /* --- Notlar sayfası: not kartları + not popup'ı ------------------------ */
 .ncards {
   display: grid;
