@@ -45,6 +45,30 @@ function AlignIcon({ d }: { d: string }) {
   );
 }
 
+// Metin rengi: altında renk şeridi olan "A"
+function TextColorIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+      <path d="M5 11 9 2l4 9M6.4 8h5.2" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2 14h3.5v3H2z" fill="#ff6b6b" />
+      <path d="M5.5 14H9v3H5.5z" fill="#f0c000" />
+      <path d="M9 14h3.5v3H9z" fill="#39d353" />
+      <path d="M12.5 14H16v3h-3.5z" fill="#6cb0ff" />
+    </svg>
+  );
+}
+// Vurgu rengi: sarı fosforlu kalem
+function HighlightIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+      <path d="M2 14h14v3H2z" fill="#f0c000" />
+      <path d="M6 7.5 11.5 2 15 5.5 9.5 11z" fill="#c084fc" />
+      <path d="M6 7.5 9.5 11 7.5 12.5H4L5.2 11z" fill="#f0c000" />
+      <path d="M6 7.5 11.5 2 15 5.5 9.5 11 7.5 12.5H4L5.2 11zM6 7.5 9.5 11" stroke="currentColor" strokeWidth={1.1} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 // Görseli sıkıştır + yükle, sonra editöre ekle (verilen konuma ya da imlece).
 async function uploadAndInsert(
   editor: Editor | null,
@@ -272,7 +296,7 @@ function Toolbar({
       <div className="nt-group">
         <LinkBtn editor={editor} />
         <ColorBtn
-          label="A"
+          label={<TextColorIcon />}
           title="Metin rengi"
           colors={TEXT_COLORS}
           onPick={(v) =>
@@ -280,7 +304,7 @@ function Toolbar({
           }
         />
         <ColorBtn
-          label="▦"
+          label={<HighlightIcon />}
           title="Vurgu rengi"
           colors={HILITE_COLORS}
           onPick={(v) =>
@@ -354,7 +378,7 @@ function ColorBtn({
   colors,
   onPick,
 }: {
-  label: string;
+  label: ReactNode;
   title: string;
   colors: { name: string; v: string | null }[];
   onPick: (v: string | null) => void;

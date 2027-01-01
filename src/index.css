@@ -8659,7 +8659,33 @@ body {
   font-size: 15px;
 }
 .note-modal { height: auto; max-height: 90vh; overflow: auto; }
-.note-modal .modal-actions { flex-direction: row; }
+/* Not kartı popup'ı geniş (günlük sayfasının .note-modal'ını etkilemez) */
+.modal.note-modal { width: min(900px, 92vw); max-width: none; }
+.note-modal-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.note-modal-head .note-modal-title { flex: 1; min-width: 0; }
+.note-modal-head .modal-x { font-size: 26px; padding: 2px 4px; }
+.note-modal .modal-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.note-modal .modal-actions .primary-btn { width: auto; min-width: 160px; }
+/* Silme: küçük, sessiz ikon */
+.note-del {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.note-del:hover { color: var(--danger); background: var(--border); }
 /* İsteğe bağlı eklemeler: küçük, sessiz çipler */
 .note-modal-tools {
   display: flex;

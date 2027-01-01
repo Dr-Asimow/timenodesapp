@@ -15,7 +15,7 @@ import {
 import { NoteEditor } from "./note/NoteEditor";
 import { HabitColorPicker } from "./note/NotePage";
 import { NoteGrid, type GridItem } from "./NoteGrid";
-import { IconFolder } from "./Icons";
+import { IconFolder, IconTrash } from "./Icons";
 import { newId, toISODate } from "../storage";
 
 // Popup'ta düzenlenen not (henüz kaydedilmemiş olabilir)
@@ -128,6 +128,8 @@ export function NotesPage({
   // Tarih/saat seçimi için açılan küçük popup
   const [picker, setPicker] = useState<"reminder" | "calendar" | null>(null);
   const [busy, setBusy] = useState(false);
+  // Basış not alanının dışında mı başladı (metin seçerken dışarı taşmak kapatmasın)
+  const downOutside = useRef(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -295,8 +297,9 @@ export function NotesPage({
 
   async function remove() {
     if (!draft) return;
+    const empty = draft.isNew && !draft.title.trim() && !bodyText(draft.body);
+    if (!empty && !confirm("Bu notu silmek istediğine emin misin?")) return;
     if (!draft.isNew) {
-      if (!confirm("Bu not silinsin mi?")) return;
       try {
         await deleteNoteCard(draft.id);
       } catch (e: unknown) {
@@ -476,15 +479,34 @@ export function NotesPage({
       />
 
       {draft ? (
-        <div className="modal-overlay" onClick={() => !busy && close()}>
-          <div className="modal note-modal" onClick={(e) => e.stopPropagation()}>
-            <input
-              autoFocus={draft.isNew}
-              className="note-modal-title"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              placeholder="Başlık"
-            />
+        <div
+          className="modal-overlay"
+          onMouseDown={(e) => {
+            downOutside.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && downOutside.current && !busy) close();
+          }}
+        >
+          <div className="modal note-modal">
+            <div className="note-modal-head">
+              <input
+                autoFocus={draft.isNew}
+                className="note-modal-title"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                placeholder="Başlık"
+              />
+              <button
+                className="modal-x"
+                disabled={busy}
+                onClick={close}
+                title="Kaydet ve kapat"
+                aria-label="Kapat"
+              >
+                ×
+              </button>
+            </div>
             {/* Günlükteki zengin editör (kalın, italik, başlık, liste, '/' menüsü…) */}
             <div className="note-modal-body note-card-editor">
               <NoteEditor
@@ -546,11 +568,17 @@ export function NotesPage({
             {err && !picker ? <div className="note-err">{err}</div> : null}
 
             <div className="modal-actions">
+              <button
+                className="note-del"
+                disabled={busy}
+                onClick={remove}
+                title="Notu sil"
+                aria-label="Notu sil"
+              >
+                <IconTrash size={18} />
+              </button>
               <button className="primary-btn" disabled={busy} onClick={close}>
                 Kaydet
-              </button>
-              <button className="ghost-btn" disabled={busy} onClick={remove}>
-                {draft.isNew ? "Vazgeç" : "Sil"}
               </button>
             </div>
           </div>

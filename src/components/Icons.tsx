@@ -110,6 +110,15 @@ export function IconCircle({ size = 16 }: { size?: number }) {
   );
 }
 
+export function IconTrash({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...S} width={size} height={size}>
+      <path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l0.6 9h6.8l0.6-9" />
+      <path d="M6.7 7v4M9.3 7v4" />
+    </svg>
+  );
+}
+
 export function IconPencil({ size = 16 }: { size?: number }) {
   return (
     <svg {...S} width={size} height={size}>
